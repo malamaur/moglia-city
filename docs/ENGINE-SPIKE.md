@@ -84,6 +84,6 @@ Differenze osservate a parità di GLB:
 
 ## Conclusione
 
-Per Moglia City **la mappa non giustifica un cambio di motore**: si carica ovunque in pochi millisecondi. Se il progetto resta un gioco web leggero e condivisibile, Three.js è la scelta giusta. Godot 4 ha senso solo se l'editor e i sistemi integrati valgono i 20–40 MB in più e la riscrittura del gameplay. Unity ha senso se il piano diventa multipiattaforma con contenuti e team.
+Per MogliaGTA **la mappa non giustifica un cambio di motore**: si carica ovunque in pochi millisecondi. Se il progetto resta un gioco web leggero e condivisibile, Three.js è la scelta giusta. Godot 4 ha senso solo se l'editor e i sistemi integrati valgono i 20–40 MB in più e la riscrittura del gameplay. Unity ha senso se il piano diventa multipiattaforma con contenuti e team.
 
 Prossimo passo utile, se si vuole proseguire: esportare il progetto Godot in WebGL (serve scaricare i template di export) e misurare il caricamento reale nel browser; per Unity serve installare l'editor e fare la stessa build.

@@ -49,5 +49,5 @@ if (!DEV) {
     const html = fs.existsSync('dist/index.html') ? fs.readFileSync('dist/index.html') : 'Build in corso…';
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
     res.end(html);
-  }).listen(PORT, () => console.log(`Moglia City su http://localhost:${PORT}  (Ctrl+C per uscire)`));
+  }).listen(PORT, () => console.log(`MogliaGTA su http://localhost:${PORT}  (Ctrl+C per uscire)`));
 }

@@ -1,9 +1,9 @@
-// Server di Moglia City: pagina di accesso, gioco riservato agli utenti, multiplayer, chat
+// Server di MogliaGTA: pagina di accesso, gioco riservato agli utenti, multiplayer, chat
 // e segnalazione per la voce (WebRTC). Si avvia con `npm start`.
 //
-// Variabili d'ambiente (sul server stanno in /etc/moglia-city.env):
+// Variabili d'ambiente (sul server stanno in /etc/mogliagta.env):
 //   PORT=8080  HOST=127.0.0.1          dove ascolta (Apache gli fa da proxy)
-//   DATA_DIR=/var/lib/moglia-city      utenti, richieste di accesso, segreto delle sessioni
+//   DATA_DIR=/var/lib/mogliagta      utenti, richieste di accesso, segreto delle sessioni
 //   GAME_FILE=dist/index.html          il gioco compilato
 //   TRUST_PROXY=1                      legge IP e https da X-Forwarded-* (dietro Apache)
 //   MAX_PLAYERS=32
@@ -27,7 +27,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const GAME_FILE = path.resolve(ROOT, process.env.GAME_FILE || 'dist/index.html');
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 const MAX_PLAYERS = Number(process.env.MAX_PLAYERS || 32);
-const COOKIE = 'moglia_sess';
+const COOKIE = 'mogliagta_sess';
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
 // ---------------- il gioco, tenuto in memoria e compresso ----------------
@@ -93,13 +93,13 @@ setInterval(() => { const t = Date.now(); for (const [k, b] of buckets) if (b.re
 
 // ---------------- avvisi per le richieste di accesso ----------------
 function notifyRequest(r) {
-  const text = `Nuova richiesta di accesso a Moglia City (#${r.id})\n\nNome: ${r.nome}\nEmail: ${r.email}\nUsername desiderato: ${r.username || '-'}\nMessaggio: ${r.messaggio || '-'}\n\nPer approvarla sul server:\n  sudo moglia-admin approva ${r.id}`;
+  const text = `Nuova richiesta di accesso a MogliaGTA (#${r.id})\n\nNome: ${r.nome}\nEmail: ${r.email}\nUsername desiderato: ${r.username || '-'}\nMessaggio: ${r.messaggio || '-'}\n\nPer approvarla sul server:\n  sudo mogliagta-admin approva ${r.id}`;
   const to = process.env.NOTIFY_EMAIL;
   if (to && fs.existsSync('/usr/sbin/sendmail')) {
     try {
       const p = spawn('/usr/sbin/sendmail', ['-t'], { stdio: ['pipe', 'ignore', 'ignore'] });
       p.on('error', (e) => log('sendmail non riuscito:', e.message));
-      p.stdin.end(`To: ${to}\nSubject: Moglia City: richiesta di accesso da ${r.nome.replace(/[\r\n]/g, ' ')}\nContent-Type: text/plain; charset=utf-8\n\n${text}\n`);
+      p.stdin.end(`To: ${to}\nSubject: MogliaGTA: richiesta di accesso da ${r.nome.replace(/[\r\n]/g, ' ')}\nContent-Type: text/plain; charset=utf-8\n\n${text}\n`);
     } catch (e) { log('sendmail non riuscito:', e.message); }
   }
   const tok = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
@@ -312,5 +312,5 @@ setInterval(() => {
 
 loadGame();
 store.getSecret();
-server.listen(PORT, HOST, () => log(`Moglia City in ascolto su http://${HOST}:${PORT} · dati in ${store.DATA_DIR}`));
+server.listen(PORT, HOST, () => log(`MogliaGTA in ascolto su http://${HOST}:${PORT} · dati in ${store.DATA_DIR}`));
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { log('chiusura'); for (const c of online.values()) c.ws.close(1001, 'riavvio'); server.close(); setTimeout(() => process.exit(0), 500).unref(); });

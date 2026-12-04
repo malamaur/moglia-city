@@ -1,4 +1,4 @@
-# Moglia City — note di progetto
+# MogliaGTA — note di progetto
 
 Stato al 22 novembre 2026. Questo file raccoglie requisiti, decisioni, dati verificati e cose ancora aperte. Chi riprende il progetto parte da qui.
 
@@ -95,7 +95,7 @@ Quattro personaggi proposti all'avvio, con statistica diversa:
 
 Il gioco servito da `server/server.mjs` è online; aperto da file o da GitHub Pages resta single player.
 
-- **Accesso**: username e password creati a mano con `moglia-admin` (nessuna registrazione libera). Il pulsante *Richiedi accesso* salva nome, email, username desiderato e messaggio in `requests.json`; si approva con `moglia-admin approva <n>`. Password in scrypt, sessione in cookie firmato con HMAC; cambiare password o disattivare l'utente invalida le sessioni.
+- **Accesso**: username e password creati a mano con `mogliagta-admin` (nessuna registrazione libera). Il pulsante *Richiedi accesso* salva nome, email, username desiderato e messaggio in `requests.json`; si approva con `mogliagta-admin approva <n>`. Password in scrypt, sessione in cookie firmato con HMAC; cambiare password o disattivare l'utente invalida le sessioni.
 - **Rete**: WebSocket su `/ws`. Ogni client manda posizione, direzione, veicolo, colore, sterzo e velocità 10 volte al secondo; il server rimanda un'istantanea di tutti 10 volte al secondo e il client interpola con 150 ms di ritardo. Il server non simula nulla: è un ripetitore con controlli sui valori.
 - **Cosa è condiviso**: i giocatori (omino o veicolo che guidano, nome, chi sta parlando). **Cosa resta locale**: traffico, pedoni, polizia, missioni, soldi, panini. Ognuno vede il proprio traffico; le auto parcheggiate sono copie locali, quindi due giocatori possono salire sulla "stessa" auto. Niente collisioni tra giocatori.
 - **Chat**: `Invio`, massimo 200 caratteri, una riga ogni 0,6 s; gli ultimi 30 messaggi arrivano a chi entra.

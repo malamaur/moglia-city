@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Gestione di utenti e richieste di accesso. Sul server si usa con:  sudo moglia-admin <comando>
+// Gestione di utenti e richieste di accesso. Sul server si usa con:  sudo mogliagta-admin <comando>
 // In locale:  npm run admin -- <comando>
 import * as store from './store.mjs';
 
-const HELP = `Moglia City · gestione accessi   (dati in ${store.DATA_DIR})
+const HELP = `MogliaGTA · gestione accessi   (dati in ${store.DATA_DIR})
 
   utenti                          elenco degli utenti
   aggiungi <username> [nome...]   crea un utente con una password generata

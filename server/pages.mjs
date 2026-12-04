@@ -1,5 +1,5 @@
 // Pagina di accesso: "Entra" con username e password, oppure "Richiedi accesso".
-export function loginPage({ title = 'Moglia City' } = {}) {
+export function loginPage({ title = 'MogliaGTA' } = {}) {
   return `<!DOCTYPE html>
 <html lang="it">
 <head>
@@ -34,7 +34,7 @@ export function loginPage({ title = 'Moglia City' } = {}) {
 </head>
 <body>
 <div class="card">
-  <h1>Moglia <span>City</span></h1>
+  <h1>Moglia<span>GTA</span></h1>
   <div class="sub">Il mini open world nelle vie vere di Moglia, ora in multiplayer.</div>
   <div class="tabs" role="tablist">
     <button type="button" id="tLogin" class="sel" role="tab" aria-selected="true">Entra</button>

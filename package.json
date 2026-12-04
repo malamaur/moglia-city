@@ -1,5 +1,5 @@
 {
-  "name": "moglia-city",
+  "name": "mogliagta",
   "version": "0.4.0",
   "description": "Mini open world 3D nel browser ambientato nelle vie reali di Moglia (MN), costruito con Three.js e dati OpenStreetMap",
   "private": true,

@@ -157,9 +157,9 @@ for (const [hex, g] of groups) {
 const bin = Buffer.concat(binParts);
 const binPadded = Buffer.concat([bin, Buffer.alloc((4 - bin.length % 4) % 4)]);
 const json = {
-  asset: { version: '2.0', generator: 'moglia-city tools/export-glb.mjs' },
-  scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0, name: 'MogliaCity' }],
-  meshes: [{ name: 'MogliaCity', primitives }], materials, accessors, bufferViews,
+  asset: { version: '2.0', generator: 'mogliagta tools/export-glb.mjs' },
+  scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0, name: 'MogliaGTA' }],
+  meshes: [{ name: 'MogliaGTA', primitives }], materials, accessors, bufferViews,
   buffers: [{ byteLength: binPadded.length }],
 };
 let jsonStr = JSON.stringify(json);

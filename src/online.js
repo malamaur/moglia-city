@@ -1,5 +1,5 @@
 // Moglia Online: multiplayer, chat e voce.
-// Si attiva solo quando il gioco è servito dal server di Moglia City (server/server.mjs) e il
+// Si attiva solo quando il gioco è servito dal server di MogliaGTA (server/server.mjs) e il
 // giocatore ha fatto l'accesso: su GitHub Pages o aprendo il file a mano il gioco resta single player.
 //
 // Rete: WebSocket su /ws. Ognuno manda il proprio stato 10 volte al secondo, il server rimanda a

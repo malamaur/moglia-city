@@ -1,14 +1,14 @@
 [Unit]
-Description=Moglia City (gioco multiplayer)
+Description=MogliaGTA (gioco multiplayer)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=moglia
-Group=moglia
+User=mogliagta
+Group=mogliagta
 WorkingDirectory=__APP_DIR__
-EnvironmentFile=/etc/moglia-city.env
+EnvironmentFile=/etc/mogliagta.env
 ExecStart=/usr/bin/env node server/server.mjs
 Restart=always
 RestartSec=3
@@ -24,7 +24,7 @@ ProtectKernelModules=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
 LockPersonality=true
-ReadWritePaths=/var/lib/moglia-city
+ReadWritePaths=/var/lib/mogliagta
 
 [Install]
 WantedBy=multi-user.target

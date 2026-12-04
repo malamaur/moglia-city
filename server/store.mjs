@@ -1,5 +1,5 @@
 // Archivio su file per utenti, richieste di accesso e segreto delle sessioni.
-// Tutto sta in DATA_DIR (predefinito: ./server-data, sul server /var/lib/moglia-city).
+// Tutto sta in DATA_DIR (predefinito: ./server-data, sul server /var/lib/mogliagta).
 // I file si rileggono quando cambiano, così i comandi di server/admin.mjs valgono subito
 // anche con il server acceso.
 import fs from 'node:fs';

@@ -1,6 +1,8 @@
-# Moglia City
+# MogliaGTA
 
-Un mini open world 3D in terza persona, nel browser, ambientato nelle vie vere di **Moglia (MN)**. Si gira a piedi o in auto tra strade ed edifici ricostruiti dai dati OpenStreetMap, con traffico, pedoni e qualche missione a tempo.
+**MogliaGTA** (prima *Moglia City*) è un mini open world 3D in terza persona, nel browser, ambientato nelle vie vere di **Moglia (MN)**. Si gira a piedi o in auto tra strade ed edifici ricostruiti dai dati OpenStreetMap, con traffico, pedoni e qualche missione a tempo.
+
+Versione online con accesso riservato: **https://mogliagta.malamaur.it** (vedi [docs/PUBBLICAZIONE.md](docs/PUBBLICAZIONE.md)).
 
 ![Panificio Ada](docs/panificio-ada.png)
 
