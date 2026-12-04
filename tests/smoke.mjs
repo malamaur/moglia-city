@@ -262,6 +262,8 @@ const race = await page.evaluate(async () => {
     g.startMissionById('race');
     await new Promise(r => setTimeout(r, 400));
   }
+  // Gaspo parte quando il giocatore è in auto: per la simulazione si sale
+  if (!g.P.car && g.raceCar) { g.P.x = g.raceCar.x + 1; g.P.z = g.raceCar.z; g.toggleCar(); }
   const m = g.mission, g0 = g.gaspo, gr = g.gaspoRace;
   return { id: m && m.id, steps: m && m.total, ferrari: !!(g.raceCar && g.raceCar.type === 'ferrari'), gaspo: !!g0, beer: !!(g0 && g0.beer), rival: !!gr, legs: gr && gr.legs };
 });
