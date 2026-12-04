@@ -26,7 +26,7 @@ Collegati al server in SSH e lancia:
 ```bash
 sudo git clone https://github.com/malamaur/moglia-city.git /opt/mogliagta
 cd /opt/mogliagta
-sudo bash deploy/install.sh mogliagta.malamaur.it maurizio.malagoli@terredargine.it
+sudo bash deploy/install.sh mogliagta.malamaur.it malagoli.maurizio@gmail.com
 ```
 
 Il dominio `mogliagta.malamaur.it` è quello predefinito, quindi basta anche `sudo bash deploy/install.sh`; l'email serve a Let's Encrypt per gli avvisi di scadenza.
@@ -48,7 +48,7 @@ Gli altri siti del server non vengono toccati: è un VirtualHost in più, con il
 La voce passa direttamente da un giocatore all'altro. Su 4G o reti aziendali a volte la connessione diretta non riesce: in quel caso serve un server TURN che faccia da ponte. Per installare anche coturn:
 
 ```bash
-sudo WITH_TURN=1 bash deploy/install.sh mogliagta.malamaur.it maurizio.malagoli@terredargine.it
+sudo WITH_TURN=1 bash deploy/install.sh mogliagta.malamaur.it malagoli.maurizio@gmail.com
 ```
 
 Apre le porte 3478 (TCP/UDP) e 49160-49200 (UDP) se ufw è attivo. Se usi il firewall di DigitalOcean (Cloud Firewall), aprile anche lì.
