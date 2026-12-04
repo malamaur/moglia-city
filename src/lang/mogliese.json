@@ -25,7 +25,8 @@
         "time": "avanza l'ora · nebbia de la Bassa · audio",
         "light": "luce: Moglia adès · sempre dì · ciclo de zög",
         "chat": "ciàcera cun chi àltar zugadór",
-        "voice": "tegn schisà par parlàr"
+        "voice": "tegn schisà par parlàr",
+        "list": "chi gh'è in paés"
       },
       "missions": {
         "pane": "consegne del pan a temp",
@@ -49,6 +50,11 @@
       "missionReward": "{dist} m · premi {reward} €"
     },
     "online": {
+      "inTownNames": "{n} in paés: {names}",
+      "listShort": "online",
+      "listTitle": "In paés adès ({n})",
+      "you": "tu",
+      "listHint": "Tab o clic su 👥 per chiudere",
       "loggedAs": "{name}",
       "inTown": "{n} in paés adès",
       "nobody": "in paés a gh'è ancòra nisün",

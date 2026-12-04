@@ -58,6 +58,7 @@ All'avvio hai una compatta sportiva grigia davanti a te: premi `E` per salire e 
 | `U` | audio on/off |
 | `Invio` | chat (solo online; `Esc` chiude) |
 | `V` (tieni premuto) | parla con gli altri giocatori (solo online, serve https) |
+| `Tab` | chi c'è online, con distanza e mezzo (solo online; anche clic su 👥) |
 
 Trucchi: digita `PANE`, `SALUTE`, `LIBERTA`, `TURBO`, `SOLE` o `NOTTE`.
 

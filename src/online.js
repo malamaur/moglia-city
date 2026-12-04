@@ -34,10 +34,21 @@ export function createOnline(ctx) {
     if (bar) {
       bar.style.display = 'flex';
       $('netname').textContent = t('online.loggedAs', { name: me.nome || me.user });
-      $('netcount').textContent = me.online ? t('online.inTown', { n: me.online }) : t('online.nobody');
+      showIntroCount(me);
       $('netlogout').addEventListener('click', logout);
+      // finché si è nella schermata iniziale si aggiorna chi c'è in paese
+      introTimer = setInterval(async () => {
+        if (myId) { clearInterval(introTimer); return; }
+        try { const r = await fetch('/api/me', { credentials: 'same-origin' }); if (r.ok) showIntroCount(await r.json()); } catch (_) {}
+      }, 10000);
     }
     return true;
+  }
+  let introTimer = null;
+  function showIntroCount(info) {
+    const el = $('netcount'); if (!el) return;
+    const names = (info.giocatori || []).filter(Boolean);
+    el.textContent = names.length ? t('online.inTownNames', { n: names.length, names: names.join(', ') }) : t('online.nobody');
   }
   async function logout() {
     stopped = true; try { ws && ws.close(); } catch (_) {}
@@ -69,7 +80,8 @@ export function createOnline(ctx) {
   function setStatus(s) { const el = $('netstatus'); if (!el) return; el.textContent = s; el.style.display = s ? 'block' : 'none'; }
   function updateCount() {
     const n = myId ? players.size + 1 : 0;
-    const el = $('netpeople'); if (el) el.textContent = n ? '👥 ' + n : '';
+    const el = $('netpeople'); if (el) el.textContent = n ? '👥 ' + n + ' ' + t('online.listShort') : '';
+    if (listOpen) renderList();
     const who = $('chatwho'); if (who) who.textContent = n ? t('online.whoIs', { names: [me.nome || me.user, ...[...players.values()].map((p) => p.name)].join(', ') }) : '';
   }
 
@@ -196,11 +208,46 @@ export function createOnline(ctx) {
       if (p.gain) p.gain.gain.value = isMuted() ? 0 : Math.max(0.25, Math.min(1, 1 - (d - 15) / 250));
       if (p.audioEl && !p.gain) p.audioEl.volume = isMuted() ? 0 : Math.max(0.25, Math.min(1, 1 - (d - 15) / 250));
     }
+    lastLocal = local;
+    if (listOpen && (listT -= dt) <= 0) { listT = 0.5; renderList(); }
     const cl = $('chatlog');
     if (cl && !chatOpen) { const nowMs = Date.now(); for (const el of cl.children) el.classList.toggle('old', nowMs - el.dataset.ts > 12000); }
   }
   function eachPlayer(fn) { for (const p of players.values()) if (p.seen) fn(p); }
   function setChar(i) { charIdx = i; send({ t: 'hello', char: i }); }
+
+  // ---------------- chi c'è online ----------------
+  let listOpen = false, listT = 0, lastLocal = null;
+  function toggleList(force) {
+    if (!active) return;
+    listOpen = force == null ? !listOpen : !!force;
+    const el = $('netlist'); if (el) el.style.display = listOpen ? 'block' : 'none';
+    if (listOpen) renderList();
+  }
+  function renderList() {
+    const el = $('netlistrows'); if (!el) return;
+    const rows = [];
+    const char = (i) => (CHARACTERS[i] || CHARACTERS[0]).name;
+    rows.push({ name: me.nome || me.user, you: true, char: charIdx, d: -1, car: lastLocal && lastLocal.car, tk: talking });
+    for (const p of players.values()) {
+      const d = p.seen && lastLocal ? Math.hypot(p.x - lastLocal.x, p.z - lastLocal.z) : Infinity;
+      rows.push({ name: p.name, char: p.char, d, car: !!p.car, tk: !!p.tk, mic: p.mic });
+    }
+    rows.sort((a, b) => a.d - b.d);
+    el.textContent = '';
+    for (const r of rows) {
+      const row = document.createElement('div'); row.className = 'nrow' + (r.you ? ' you' : '');
+      const name = document.createElement('b'); name.textContent = r.name + (r.you ? ' (' + t('online.you') + ')' : ''); row.appendChild(name);
+      const info = document.createElement('span');
+      const dist = r.you ? '' : r.d === Infinity ? '…' : r.d < 1000 ? Math.round(r.d) + ' m' : (r.d / 1000).toFixed(1).replace('.', ',') + ' km';
+      info.textContent = [char(r.char), r.car ? '🚗' : '🚶', r.tk ? '🔊' : r.mic ? '🎙️' : '', dist].filter(Boolean).join(' · ');
+      row.appendChild(info); el.appendChild(row);
+    }
+    const h = $('netlisttitle'); if (h) h.textContent = t('online.listTitle', { n: rows.length });
+  }
+  {
+    const np = $('netpeople'); if (np) { np.addEventListener('click', () => toggleList()); np.addEventListener('touchstart', (e) => { e.preventDefault(); toggleList(); }); }
+  }
 
   // ---------------- chat ----------------
   function addChatLine(name, text, mine = false, old = false) {
@@ -337,7 +384,8 @@ export function createOnline(ctx) {
   }
 
   return {
-    probe, connect, update, eachPlayer, setChar, openChat, closeChat, pttDown, pttUp, logout,
+    probe, connect, update, eachPlayer, setChar, openChat, closeChat, pttDown, pttUp, logout, toggleList,
+    get listOpen() { return listOpen; },
     get active() { return active; }, get connected() { return !!myId; }, get chatOpen() { return chatOpen; }, get talking() { return talking; }, get micReady() { return !!micTrack; },
     get me() { return me; }, get id() { return myId; }, players, peers,
   };

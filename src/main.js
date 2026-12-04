@@ -88,7 +88,7 @@ const vx = (i) => gv[i * 2], vz = (i) => gv[i * 2 + 1];
 // ---------------- input ----------------
 const keys = {};
 const typing = (e) => !!(e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'));
-addEventListener('keydown', (e) => { if (typing(e)) return; if (e.code === 'KeyV') { if (!e.repeat && started && NET.active) NET.pttDown(); return; } keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); onKey(e.code); });
+addEventListener('keydown', (e) => { if (typing(e)) return; if (e.code === 'KeyV') { if (!e.repeat && started && NET.active) NET.pttDown(); return; } keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) || (e.code === 'Tab' && NET.active)) e.preventDefault(); onKey(e.code); });
 addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'KeyV') NET.pttUp(); });
 let camYaw = Math.PI, camPitch = 0.28, lastMouse = -10, camDistIdx = 0;
 const canvas = renderer.domElement;
@@ -1429,6 +1429,7 @@ let foggy = false, started = false;
 function onKey(code) {
   if (!started) return;
   if (NET.chatOpen) return;
+  if (NET.active && code === 'Tab') { NET.toggleList(); return; }
   if (NET.active && (code === 'Enter' || code === 'NumpadEnter') && !garageOpen && !phoneOpen) { for (const k in keys) keys[k] = false; NET.openChat(); return; }
   if (garageOpen || phoneOpen) {
     if (code === 'Escape' || code === 'KeyK' || code === 'KeyE' || code === 'Enter') { closeGarage(); closePhone(); }

@@ -25,7 +25,8 @@
         "time": "avanza l'ora · nebbia della Bassa · audio",
         "light": "luce: Moglia adesso · sempre giorno · ciclo di gioco",
         "chat": "chat con gli altri giocatori",
-        "voice": "tieni premuto per parlare"
+        "voice": "tieni premuto per parlare",
+        "list": "chi c'è online"
       },
       "missions": {
         "pane": "consegne del pane a tempo",
@@ -49,6 +50,11 @@
       "missionReward": "{dist} m · ricompensa {reward} €"
     },
     "online": {
+      "inTownNames": "{n} in paese: {names}",
+      "listShort": "online",
+      "listTitle": "In paese adesso ({n})",
+      "you": "tu",
+      "listHint": "Tab o clic su 👥 per chiudere",
       "loggedAs": "{name}",
       "inTown": "{n} in paese adesso",
       "nobody": "nessuno in paese adesso",

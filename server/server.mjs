@@ -175,7 +175,11 @@ const server = http.createServer(async (req, res) => {
 
     // da qui in poi serve essere entrati
     const sess = sessionOf(req);
-    if (p === '/api/me') return sess ? json(res, 200, { user: sess.user, nome: sess.name, online: online.size, max: MAX_PLAYERS }) : json(res, 401, { errore: 'non autenticato' });
+    if (p === '/api/me') {
+      if (!sess) return json(res, 401, { errore: 'non autenticato' });
+      const giocatori = [...online.values()].filter((c) => c.hello).map((c) => c.name);
+      return json(res, 200, { user: sess.user, nome: sess.name, online: giocatori.length, giocatori, max: MAX_PLAYERS });
+    }
     if (p === '/api/ice') return sess ? json(res, 200, { iceServers: iceServers(sess.user) }) : json(res, 401, { errore: 'non autenticato' });
 
     if (p === '/' || p === '/index.html') {

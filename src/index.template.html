@@ -111,7 +111,13 @@
   #chatwho{font-size:11px;opacity:.7;margin:4px 2px 0}
   #voicebadge{position:absolute;left:50%;bottom:80px;transform:translateX(-50%);display:none;background:#1e8c46;padding:7px 16px;border-radius:18px;font-weight:800;font-size:14px;box-shadow:0 0 0 4px rgba(46,204,113,.35)}
   #netstatus{position:absolute;left:50%;top:84px;transform:translateX(-50%);display:none;background:rgba(160,40,40,.85);padding:6px 14px;border-radius:12px;font-weight:700;font-size:13px}
-  #netpeople{position:absolute;right:238px;top:20px;font-weight:800;font-size:13px;color:#ff8ae6;text-shadow:0 1px 3px #000}
+  #netpeople{position:absolute;right:238px;top:14px;font-weight:800;font-size:13px;color:#ff8ae6;text-shadow:0 1px 3px #000;pointer-events:auto;cursor:pointer;background:rgba(15,18,24,.55);padding:4px 10px;border-radius:12px}
+  #netpeople:empty{display:none}
+  #netlist{position:absolute;right:238px;top:46px;width:280px;max-height:60vh;overflow:auto;display:none;background:rgba(15,18,24,.86);border:1px solid rgba(255,59,212,.4);border-radius:12px;padding:10px 12px;font-size:13px;pointer-events:auto}
+  #netlist h3{margin:0 0 6px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#ff8ae6}
+  #netlist .nrow{display:flex;flex-direction:column;padding:5px 0;border-top:1px solid rgba(255,255,255,.08)}
+  #netlist .nrow:first-of-type{border-top:0}#netlist .nrow.you b{color:#ffd166}#netlist .nrow span{opacity:.75;font-size:12px}
+  #netlist small{display:block;margin-top:6px;opacity:.5;font-size:11px}
   #btnChat,#btnMic{display:none}
   body.online #btnChat,body.online #btnMic{display:flex}
   #btnChat{right:240px;top:80px;width:46px;height:46px;font-size:18px}
@@ -119,6 +125,8 @@
   body.touch #chat{bottom:auto;top:110px;width:min(300px,52vw)}body.touch #chatlog{max-height:120px;font-size:12px}
   @media (max-width:700px){#netpeople{right:176px}}
   body.touch #netpeople{right:296px;top:36px}
+  body.touch #netlist{right:auto;left:50%;transform:translateX(-50%);top:70px}
+  @media (max-width:700px){#netlist{right:176px;width:min(280px,60vw)}}
 </style>
 </head>
 <body>
@@ -143,6 +151,7 @@
     <span><kbd>L</kbd></span><span data-i18n="intro.controls.light">luce: Moglia adesso · sempre giorno · ciclo di gioco</span>
     <span class="onlyonline"><kbd>Invio</kbd></span><span class="onlyonline" data-i18n="intro.controls.chat">chat con gli altri giocatori</span>
     <span class="onlyonline"><kbd>V</kbd></span><span class="onlyonline" data-i18n="intro.controls.voice">tieni premuto per parlare</span>
+    <span class="onlyonline"><kbd>Tab</kbd></span><span class="onlyonline" data-i18n="intro.controls.list">chi c'è online</span>
   </div>
   <div class="missions">
     <div><span class="dot" style="background:#ffb020"></span><b>Panificio Ada</b>: <span data-i18n="intro.missions.pane">consegne del pan a temp</span></div>
@@ -175,7 +184,8 @@
   <div id="speed"></div>
   <div id="hint"></div>
   <div id="toast"></div>
-  <div id="netpeople"></div>
+  <div id="netpeople" role="button" tabindex="-1"></div>
+  <div id="netlist"><h3 id="netlisttitle"></h3><div id="netlistrows"></div><small data-i18n="online.listHint">Tab o clic su 👥 per chiudere</small></div>
   <div id="netstatus"></div>
   <div id="voicebadge" data-i18n="online.onAir">🎙️ In onda</div>
   <div id="chat"><div id="chatlog" aria-live="polite"></div><form id="chatform" autocomplete="off"><input id="chatin" maxlength="200" enterkeyhint="send" data-i18n-ph="online.chatPlaceholder"><div id="chatwho"></div></form></div>

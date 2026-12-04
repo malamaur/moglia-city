@@ -63,6 +63,18 @@ const seen = await b.evaluate(() => { const p = [...window.__game.NET.players.va
 if (seen.name !== 'Anna' || seen.char !== 1 || !seen.vis) await fail('Bepi non vede Anna correttamente: ' + JSON.stringify(seen));
 ok('i due giocatori si vedono e le posizioni arrivano (' + seen.name + ', omino ' + seen.char + ')');
 
+// elenco di chi c'è online: Tab lo apre, ci sono tutti e due con la distanza
+await b.keyboard.press('Tab');
+await wait(b, () => { const r = [...document.querySelectorAll('#netlist .nrow')].map((x) => x.textContent); return document.getElementById('netlist').style.display === 'block' && r.length === 2 && r.some((x) => x.startsWith('Bepi (tu)')) && r.some((x) => x.startsWith('Anna') && / m$/.test(x)); });
+const counter = await b.evaluate(() => document.getElementById('netpeople').textContent);
+if (process.env.SHOTS) await b.screenshot({ path: path.join(process.env.SHOTS, 'bepi-lista.png') });
+await b.keyboard.press('Tab');
+await wait(b, () => document.getElementById('netlist').style.display === 'none');
+ok('elenco di chi c\'è online (' + counter + ')');
+const me = await (await fetch(BASE + '/api/me', { headers: { cookie: (await a.context().cookies()).map((c) => c.name + '=' + c.value).join('; ') } })).json();
+if (!me.giocatori || !me.giocatori.includes('Anna') || !me.giocatori.includes('Bepi')) await fail('/api/me non elenca i giocatori: ' + JSON.stringify(me));
+ok('nella schermata iniziale si vede chi è in paese: ' + me.giocatori.join(', '));
+
 // Anna sale in auto: Bepi deve vedere un'auto al posto dell'omino
 await a.evaluate(() => { const g = window.__game; const c = g.starterCar; g.P.x = c.x + 2; g.P.z = c.z; g.toggleCar(); });
 await wait(b, () => { const p = [...window.__game.NET.players.values()][0]; return p && p.car && !p.person.visible; });
