@@ -131,10 +131,11 @@
       },
       "race": {
         "title": "Sfida in paese",
-        "start": "🏎️ Sfida! La Ferrari è qui davanti: passa dalle tappe prima che scada il tempo.",
+        "start": "🏎️ Sfida! Sali sulla Ferrari qui davanti: Gaspo parte quando sei pronto.",
         "step": "Tappa {n}/{total}: {name}",
         "needCar": "Per la sfida ti serve un'auto!",
         "car": "Ferrari della sfida",
+        "go": "🏁 Via! Gaspo è partito!",
         "challenge": "Gara in macchina? Vado forte, ma te podet rivàrgh!",
         "pressE": "Premi E per accettare la sfida di Gaspo",
         "gaspoWins": "🍺 Gaspo ha vinto la sfida! Riprova."

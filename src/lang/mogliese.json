@@ -131,10 +131,11 @@
       },
       "race": {
         "title": "Sfida in paés",
-        "start": "🏎️ Sfida! La Ferrari l'è chi denanz: passa da le tape prima che 'l temp el scada.",
+        "start": "🏎️ Sfida! Sali in sla Ferrari chi denanz: Gaspo el part quand te sé pront.",
         "step": "Tapa {n}/{total}: {name}",
         "needCar": "Per la sfida te sèrve n'auto!",
         "car": "Ferrari de la sfida",
+        "go": "🏁 Via! Gaspo l'è partì!",
         "challenge": "Gara in machina? Vado fort, ma te podet rivàrgh!",
         "pressE": "Prem E per acetàr la sfida de Gaspo",
         "gaspoWins": "🍺 Gaspo l'ha vint la sfida! Pröva amò."

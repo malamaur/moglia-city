@@ -766,7 +766,7 @@ function startMission(g) {
     mission = {
       id: 'race', title: t('missions.race.title'), needCar: true,
       steps: seq.map((s, i) => ({ x: s.rx, z: s.rz, text: t('missions.race.step', { n: i + 1, total: seq.length, name: s.name }) })),
-      time: Math.round(dist / 17 + 50), reward: 650,
+      time: Math.round(dist / 17 + 54), reward: 650,
     };
     startGaspoRace(seq);
     toast(t('missions.race.start'));
@@ -1370,12 +1370,10 @@ function driveRoute(from, to) {
 }
 function startGaspoRace(seq) {
   if (!gaspoNpc) return;
-  let startV = W.nearestDriveVert(gaspoNpc.position.x, gaspoNpc.position.z);
-  // se la sfida parte dal telefono, Gaspo si presenta al via
-  if (Math.hypot(vx(startV) - P.x, vz(startV) - P.z) > 40) {
-    startV = W.nearestDriveVert(P.x, P.z);
-    gaspoNpc.position.set(vx(startV), 0, vz(startV));
-  }
+  // Gaspo parte accanto al giocatore (o alla Ferrari della sfida), non
+  // dall'altra parte del paese: così lo si vede correre fin dal via.
+  const ref = P.car || (raceCar && !raceCar.gone ? raceCar : P);
+  const startV = W.nearestDriveVert(ref.x, ref.z);
   let fromV = startV;
   const legs = [];
   for (const s of seq) {
@@ -1384,16 +1382,20 @@ function startGaspoRace(seq) {
     legs.push(path.length > 1 ? path : [fromV, toV]);
     fromV = toV;
   }
-  const car = spawnVehicle('porsche', vx(startV), vz(startV), 0);
+  const first = legs[0] && legs[0][1];
+  const dir = first != null ? Math.atan2(vx(first) - vx(startV), vz(first) - vz(startV)) : 0;
+  // 3 m di fianco al giocatore/alla Ferrari: si vede subito, non dall'altra parte
+  let cx = ref.x + Math.cos(dir) * 3.0, cz = ref.z - Math.sin(dir) * 3.0;
+  if (W.insideBuilding(cx, cz)) { cx = ref.x; cz = ref.z; }
+  const car = spawnVehicle('porsche', cx, cz, 0);
   for (const m of car.mesh.userData.bodyMats || []) m.color.set('#14171a');
   car.origColors = (car.mesh.userData.bodyMats || []).map(m => m.color.getHex());
   car.ai = null; car.vf = 0; car.gaspoRival = true;
-  const first = legs[0] && legs[0][1];
   car.h = first != null ? Math.atan2(vx(first) - car.x, vz(first) - car.z) : P.h;
   car.mesh.position.set(car.x, 0, car.z); car.mesh.rotation.y = car.h;
-  const lab = makeLabel('🍺 Gaspo', { size: 28, scale: 0.011, bg: 'rgba(20,24,30,.86)', color: '#fff', depthTest: false });
-  lab.position.y = car.spec.height + 1.5; car.mesh.add(lab);
-  gaspoRace = { car, legs, leg: 0, node: 0, step: 0, stuck: 0, lastD: 1e9 };
+  const lab = makeLabel('🍺 Gaspo', { size: 30, scale: 0.014, bg: 'rgba(20,24,30,.9)', color: '#fff', depthTest: false });
+  lab.position.y = car.spec.height + 1.6; car.mesh.add(lab);
+  gaspoRace = { car, legs, leg: 0, node: 0, step: 0, stuck: 0, lastD: 1e9, delay: 2.5, started: false };
   gaspoNpc.visible = false;
 }
 function gaspoWin() {
@@ -1402,6 +1404,16 @@ function gaspoWin() {
 function updateGaspoCar(dt) {
   const g = gaspoRace; if (!g || !g.car || g.car.gone) return;
   const car = g.car, path = g.legs[g.leg];
+  // Gaspo aspetta che il giocatore salga in auto; poi conto alla rovescia
+  if (!g.started) {
+    car.vf = 0; car.speed = 0;
+    if (!P.car) return;
+    g.delay -= dt;
+    if (g.delay > 0) return;
+    g.started = true;
+    toast(t('missions.race.go'), 1400);
+    beep(880, 0.1); beep(1100, 0.16);
+  }
   if (!path) return;
   if (g.node >= path.length - 1) {
     g.step++;
