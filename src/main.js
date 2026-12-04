@@ -58,6 +58,9 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 $('game').appendChild(renderer.domElement);
+// se il browser perde il contesto grafico (memoria della scheda video finita) la scena diventa nera:
+// meglio dirlo che lasciare un gioco tutto scuro
+renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); try { toast(t('fx.glLost'), 15000); } catch (_) {} });
 const scene = new THREE.Scene();
 const SKY = new THREE.Color('#a9cbe6'), FOG = new THREE.Color('#d9dedf');
 scene.background = SKY.clone(); scene.fog = new THREE.Fog(SKY.clone(), 220, 1500);
@@ -1281,29 +1284,63 @@ function toast(t, ms = 2800) { const el = $('toast'); el.textContent = t; el.cla
 function hint(t) { const el = $('hint'); el.textContent = t; el.style.opacity = 1; hintT = 0.3; }
 
 // ---------------- minimap ----------------
-const MAP_PAD = 350, MS = 1.0;
+// Con tutto il comune la mappa a 1 px/m sarebbe un'unica immagine da ~11.000 × 12.000 px (oltre 500 MB):
+// molti browser non riescono ad allocarla, la minimappa resta vuota e anche le texture 3D possono
+// diventare nere per mancanza di memoria. Si usa invece un'anteprima leggera di tutto il comune
+// (0,25 px/m, per la mappa grande da lontano) e piastrelle da 512 m a 1 px/m, disegnate solo
+// quando servono e tenute in una piccola cache.
+const MAP_PAD = 350, MS = 1.0, TILE = 512, OVERVIEW_S = 0.25, TILE_CACHE = 48;
 const [ex0, ez0, ex1, ez1] = D.ext;
-const mapW = Math.ceil((ex1 - ex0 + MAP_PAD * 2) * MS), mapH = Math.ceil((ez1 - ez0 + MAP_PAD * 2) * MS);
-const mapCanvas = document.createElement('canvas'); mapCanvas.width = mapW; mapCanvas.height = mapH;
+const mapW = Math.ceil(ex1 - ex0 + MAP_PAD * 2), mapH = Math.ceil(ez1 - ez0 + MAP_PAD * 2);
 const mx0 = ex0 - MAP_PAD, mz0 = ez0 - MAP_PAD;
+const MAP_BG = '#a3b97f';
+const mapLayers = [];
 {
-  const c = mapCanvas.getContext('2d');
-  c.fillStyle = '#a3b97f'; c.fillRect(0, 0, mapW, mapH);
-  const poly = (p, fill) => { c.beginPath(); for (let i = 0; i < p.length; i += 2) { const X = (p[i] - mx0) * MS, Y = (p[i + 1] - mz0) * MS; i ? c.lineTo(X, Y) : c.moveTo(X, Y); } c.closePath(); c.fillStyle = fill; c.fill(); };
+  const bbox = (p) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < p.length; i += 2) { if (p[i] < a) a = p[i]; if (p[i] > c) c = p[i]; if (p[i + 1] < b) b = p[i + 1]; if (p[i + 1] > d) d = p[i + 1]; } return [a, b, c, d]; };
   const AC_ = { park: '#7fae58', pitch: '#62a24a', pool: '#5bb5d8', parking: '#b8b5ae', cemetery: '#97a888', wood: '#5f8a45', farm: '#c2bb72', farmyard: '#bdb28d', industrial: '#c9c3b8', square: '#ddd3c2', water: '#5a9cc6' };
-  for (const a of D.areas) if (AC_[a.k]) poly(a.p, AC_[a.k]);
-  c.lineCap = 'round'; c.lineJoin = 'round';
-  for (const l of D.lines) { c.strokeStyle = l.k === 'water' ? '#5a9cc6' : '#8d867a'; c.lineWidth = Math.max(1.5, l.w * MS); c.beginPath(); for (let i = 0; i < l.p.length; i += 2) { const X = (l.p[i] - mx0) * MS, Y = (l.p[i + 1] - mz0) * MS; i ? c.lineTo(X, Y) : c.moveTo(X, Y); } c.stroke(); }
-  for (const b of W.blds) poly(b.p, b.k === 'i' ? '#b7b2aa' : '#d8c3a5');
+  for (const a of D.areas) if (AC_[a.k]) mapLayers.push({ p: a.p, fill: AC_[a.k], bb: bbox(a.p) });
+  for (const l of D.lines) mapLayers.push({ p: l.p, stroke: l.k === 'water' ? '#5a9cc6' : '#8d867a', w: Math.max(1.5, l.w), bb: bbox(l.p) });
+  for (const b of W.blds) mapLayers.push({ p: b.p, fill: b.k === 'i' ? '#b7b2aa' : '#d8c3a5', bb: bbox(b.p) });
   const order = ['track', 'path', 'footway', 'cycleway', 'service', 'pedestrian', 'unclassified', 'residential', 'tertiary', 'secondary_link', 'secondary', 'primary'];
   for (const pass of [0, 1]) for (const t of order) for (const r of D.roads) {
     if (r.t !== t) continue;
     const minor = ['track', 'path', 'footway', 'cycleway'].includes(t);
     if (pass === 0 && minor) continue;
-    c.strokeStyle = pass === 0 ? '#6f6a62' : minor ? '#efe6d2' : (t === 'primary' || t === 'secondary' ? '#ffd27a' : '#ffffff');
-    c.lineWidth = Math.max(2, (r.w + (pass === 0 ? 2.5 : 0)) * MS);
-    c.beginPath(); for (let i = 0; i < r.p.length; i += 2) { const X = (r.p[i] - mx0) * MS, Y = (r.p[i + 1] - mz0) * MS; i ? c.lineTo(X, Y) : c.moveTo(X, Y); } c.stroke();
+    mapLayers.push({ p: r.p, stroke: pass === 0 ? '#6f6a62' : minor ? '#efe6d2' : (t === 'primary' || t === 'secondary' ? '#ffd27a' : '#ffffff'), w: Math.max(2, r.w + (pass === 0 ? 2.5 : 0)), bb: bbox(r.p) });
   }
+}
+// disegna la porzione di mondo che parte da (wx, wz) su una tela w×h, con s pixel per metro
+function paintMap(c, wx, wz, w, h, s) {
+  c.fillStyle = MAP_BG; c.fillRect(0, 0, w, h);
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  const x1 = wx + w / s, z1 = wz + h / s;
+  for (const f of mapLayers) {
+    const m = f.w ? f.w : 0;
+    if (f.bb[2] + m < wx || f.bb[0] - m > x1 || f.bb[3] + m < wz || f.bb[1] - m > z1) continue;
+    const p = f.p; c.beginPath();
+    for (let i = 0; i < p.length; i += 2) { const X = (p[i] - wx) * s, Y = (p[i + 1] - wz) * s; i ? c.lineTo(X, Y) : c.moveTo(X, Y); }
+    if (f.fill) { c.closePath(); c.fillStyle = f.fill; c.fill(); } else { c.strokeStyle = f.stroke; c.lineWidth = f.w * s; c.stroke(); }
+  }
+}
+const mapOverview = document.createElement('canvas');
+mapOverview.width = Math.ceil(mapW * OVERVIEW_S); mapOverview.height = Math.ceil(mapH * OVERVIEW_S);
+paintMap(mapOverview.getContext('2d'), mx0, mz0, mapOverview.width, mapOverview.height, OVERVIEW_S);
+const mapTiles = new Map();
+function mapTile(i, j) {
+  const k = i + ',' + j; let t = mapTiles.get(k);
+  if (t) { mapTiles.delete(k); mapTiles.set(k, t); return t; }
+  t = mapTiles.size >= TILE_CACHE ? mapTiles.get(mapTiles.keys().next().value) : document.createElement('canvas');
+  if (mapTiles.size >= TILE_CACHE) mapTiles.delete(mapTiles.keys().next().value);
+  t.width = TILE; t.height = TILE;
+  paintMap(t.getContext('2d'), mx0 + i * TILE, mz0 + j * TILE, TILE, TILE, 1);
+  mapTiles.set(k, t); return t;
+}
+// disegna sul contesto c le piastrelle che coprono il rettangolo di mondo [x0,x1]×[z0,z1];
+// place(wx, wz) restituisce la posizione sul contesto dell'angolo della piastrella, size il suo lato
+function drawMapTiles(c, x0, z0, x1, z1, place, size) {
+  const i0 = Math.max(0, Math.floor((x0 - mx0) / TILE)), i1 = Math.min(Math.ceil(mapW / TILE) - 1, Math.floor((x1 - mx0) / TILE));
+  const j0 = Math.max(0, Math.floor((z0 - mz0) / TILE)), j1 = Math.min(Math.ceil(mapH / TILE) - 1, Math.floor((z1 - mz0) / TILE));
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const [X, Y] = place(mx0 + i * TILE, mz0 + j * TILE); c.drawImage(mapTile(i, j), X, Y, size, size); }
 }
 const mini = $('minimap'), mctx = mini.getContext('2d');
 function drawMinimap() {
@@ -1312,7 +1349,7 @@ function drawMinimap() {
   mctx.beginPath(); mctx.arc(S / 2, S / 2, S / 2 - 2, 0, Math.PI * 2); mctx.clip();
   mctx.fillStyle = '#a3b97f'; mctx.fillRect(0, 0, S, S);
   mctx.translate(S / 2, S / 2); const rot = camYaw - Math.PI; mctx.rotate(rot); mctx.scale(zoom * 1.4, zoom * 1.4);
-  mctx.drawImage(mapCanvas, -(P.x - mx0) * MS, -(P.z - mz0) * MS);
+  { const r = (S / 2) / (zoom * 1.4) * 1.5; drawMapTiles(mctx, P.x - r, P.z - r, P.x + r, P.z + r, (wx, wz) => [wx - P.x, wz - P.z], TILE + 0.5); }
   const dot = (x, z, col, r = 5) => { mctx.beginPath(); mctx.arc((x - P.x) * MS, (z - P.z) * MS, r / (zoom * 1.4), 0, Math.PI * 2); mctx.fillStyle = col; mctx.fill(); mctx.lineWidth = 2 / (zoom * 1.4); mctx.strokeStyle = '#fff'; mctx.stroke(); };
   if (!mission) for (const g of givers) dot(g.x, g.z, g.color, 7);
   for (const v of vehicles) if (v.type === 'vigili' && Math.hypot(v.x - P.x, v.z - P.z) < 200) dot(v.x, v.z, '#1e6bff', 3.5);
@@ -1357,7 +1394,9 @@ function drawBigMap() {
   const s = Math.min(w / (ex1 - ex0), h / (ez1 - ez0)) * 0.95 * bigZoom;
   c.fillStyle = '#a3b97f'; c.fillRect(0, 0, w, h);
   const ox = w / 2 - (bigCx - mx0) * s, oy = h / 2 - (bigCz - mz0) * s;
-  c.imageSmoothingQuality = 'high'; c.drawImage(mapCanvas, ox, oy, mapW * s / MS, mapH * s / MS);
+  c.imageSmoothingQuality = 'high'; c.drawImage(mapOverview, ox, oy, mapW * s, mapH * s);
+  // da vicino si sovrappongono le piastrelle dettagliate della parte visibile
+  if (s > OVERVIEW_S * 1.5) drawMapTiles(c, mx0 - ox / s, mz0 - oy / s, mx0 + (w - ox) / s, mz0 + (h - oy) / s, (wx, wz) => [ox + (wx - mx0) * s, oy + (wz - mz0) * s], TILE * s + 0.5);
   const X = (x) => ox + (x - mx0) * s, Y = (z) => oy + (z - mz0) * s;
   c.font = `600 ${Math.max(9, Math.min(14, 11 * Math.sqrt(bigZoom)))}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle';
   for (const l of roadLabels) {

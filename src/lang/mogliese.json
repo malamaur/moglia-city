@@ -179,6 +179,7 @@
       "driverLost": "La me machina!"
     },
     "fx": {
+      "glLost": "La scheda video ha esaurito la memoria: ricarica la pagina (chiudi le altre schede del gioco).",
       "stunt": "🤸 Salt acrobàtic! +{reward} €",
       "panino": "🥪 Panìn{source} {count}/{total} · +25 €",
       "paninoSource": " da {src}",
