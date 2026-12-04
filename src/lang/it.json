@@ -4,7 +4,7 @@
   "note": "Lingua predefinita del gioco. Il dialetto locale è una bozza separata in mogliese.json.",
   "text": {
     "meta": {
-      "title": "Moglia City – mini open world nella Bassa mantovana"
+      "title": "MogliaGTA – mini open world nella Bassa mantovana"
     },
     "loading": {
       "map": "Carico la mappa…",
@@ -24,13 +24,17 @@
         "map": "mappa del paese · cambia telecamera",
         "radio": "cambia stazione radio · telefono",
         "time": "avanza l'ora · nebbia della Bassa · audio",
-        "light": "luce: Moglia adesso · sempre giorno · ciclo di gioco"
+        "light": "luce: Moglia adesso · sempre giorno · ciclo di gioco",
+        "quality": "qualità grafica: bassa · media · alta",
+        "chat": "chat con gli altri giocatori",
+        "voice": "tieni premuto per parlare",
+        "list": "chi c'è online"
       },
       "missions": {
         "pane": "consegne del pane a tempo",
         "taxi": "accompagna i clienti",
         "giro": "gara a tappe",
-        "race": "sfida di Gaspo all'Officina Gasparini",
+        "race": "sfida di Gaspo davanti al Panificio Ada",
         "police": "combina guai e scappa alle stelle",
         "garage": "vernice e motore per la tua auto",
         "panini": "20 panini nascosti in paese e 5 stunt jump"
@@ -48,6 +52,36 @@
       "hintGarage": "E per entrare in officina",
       "missionReward": "{dist} m · ricompensa {reward} €",
       "gaspo": "🍺 Gaspo: tappa {n}/{total}"
+    },
+    "quality": {
+      "label": "Grafica",
+      "bassa": "Bassa",
+      "media": "Media",
+      "alta": "Alta",
+      "set": "Grafica: {level}",
+      "auto": "Il computer fatica: grafica abbassata a {level} (G per cambiarla)"
+    },
+    "online": {
+      "inTownNames": "{n} in paese: {names}",
+      "listShort": "online",
+      "listTitle": "In paese adesso ({n})",
+      "you": "tu",
+      "hitBy": "👊 {name} ti ha menato!",
+      "listHint": "Tab o clic su 👥 per chiudere",
+      "loggedAs": "{name}",
+      "inTown": "{n} in paese adesso",
+      "nobody": "nessuno in paese adesso",
+      "logout": "Esci",
+      "reconnecting": "Connessione persa, mi ricollego…",
+      "kicked": "Sei stato disconnesso.",
+      "welcomeAlone": "Sei online: per ora in paese ci sei solo tu.",
+      "welcomeWith": "Sei online con altri {n} giocatori. Invio per scrivere, V per parlare.",
+      "whoIs": "In paese: {names}",
+      "chatPlaceholder": "Scrivi un messaggio e premi Invio (Esc per chiudere)",
+      "onAir": "🎙️ In onda",
+      "micReady": "Microfono pronto: tieni premuto V (o 🎙️) per parlare.",
+      "micDenied": "Microfono non disponibile: controlla i permessi del browser.",
+      "voiceNeedsHttps": "La voce funziona solo con il gioco in https."
     },
     "characters": {
       "luca": { "tag": "Il veloce", "desc": "Corre più di tutti" },
@@ -179,7 +213,7 @@
     },
     "peds": {
       "dodge": ["Ohé!", "Ma sei matto?!", "Piano!", "Occhio!", "Va' pian!", "Eh là!"],
-      "hit": ["Ma va' là!", "Ahia!", "Te ghe l'patente?", "Ma dai!"],
+      "hit": ["Ma va' là!", "Ahia!", "Te ghe l'patente?", "Ma dai!", "Te l'ho dato giù!"],
       "fight": ["Vuoi fare a botte?", "Vieni qui!", "Sei matto!", "Ahia! Basta!"],
       "car": ["Ehi! La mia macchina!", "Ladro! Torna qui!", "Ma cosa fai?!"],
       "honk": ["Dai, muoviti!", "Allora?!", "Sveglia!"],
@@ -203,6 +237,7 @@
       "noReply": "Va bè, bon..."
     },
     "fx": {
+      "glLost": "La scheda video ha esaurito la memoria: ricarica la pagina (chiudi le altre schede del gioco).",
       "stunt": "🤸 Stunt jump! +{reward} €",
       "panino": "🥪 Panino{source} {count}/{total} · +25 €",
       "paninoSource": " da {src}",

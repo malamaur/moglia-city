@@ -4,7 +4,7 @@
   "note": "BOZZA NON VERIFICATA. Federico ha segnalato che non corrisponde al dialetto parlato a Moglia. Base: basso mantovano (emiliano) dell'Oltrepò. Da correggere con un parlante locale. Si attiva con ?lang=mogliese. I nomi dei luoghi OpenStreetMap non si traducono.",
   "text": {
     "meta": {
-      "title": "Moglia City – mini open world in de la Bassa mantovana"
+      "title": "MogliaGTA – mini open world in de la Bassa mantovana"
     },
     "loading": {
       "map": "Carisi la mappa…",
@@ -24,13 +24,17 @@
         "map": "mappa del paés · cambia la telecamera",
         "radio": "cambia stazión radio · telefòn",
         "time": "avanza l'ora · nebbia de la Bassa · audio",
-        "light": "luce: Moglia adès · sempre dì · ciclo de zög"
+        "light": "luce: Moglia adès · sempre dì · ciclo de zög",
+        "quality": "qualità grafica: basa · media · alta",
+        "chat": "ciàcera cun chi àltar zugadór",
+        "voice": "tegn schisà par parlàr",
+        "list": "chi gh'è in paés"
       },
       "missions": {
         "pane": "consegne del pan a temp",
         "taxi": "accompagna i client",
         "giro": "gara a tape",
-        "race": "sfida de Gaspo a l'Officina Gasparini",
+        "race": "sfida de Gaspo denanz al Panificio Ada",
         "police": "fà el malfàt e scapa da le stèle",
         "garage": "vernìs e mutór per la tò auto",
         "panini": "20 panìn scondù in paés e 5 salt acrobàtic"
@@ -48,6 +52,36 @@
       "hintGarage": "E per andàr in officina",
       "missionReward": "{dist} m · premi {reward} €",
       "gaspo": "🍺 Gaspo: tapa {n}/{total}"
+    },
+    "quality": {
+      "label": "Grafica",
+      "bassa": "Basa",
+      "media": "Media",
+      "alta": "Alta",
+      "set": "Grafica: {level}",
+      "auto": "El computer el fadiga: grafica sbasàda a {level} (G par cambiàrla)"
+    },
+    "online": {
+      "inTownNames": "{n} in paés: {names}",
+      "listShort": "online",
+      "listTitle": "In paés adès ({n})",
+      "you": "tu",
+      "hitBy": "👊 {name} t'ha menà!",
+      "listHint": "Tab o clic su 👥 per chiudere",
+      "loggedAs": "{name}",
+      "inTown": "{n} in paés adès",
+      "nobody": "in paés a gh'è ancòra nisün",
+      "logout": "Va' fóra",
+      "reconnecting": "Connessione persa, mi ricollego…",
+      "kicked": "Sei stato disconnesso.",
+      "welcomeAlone": "Sei online: per ora in paese ci sei solo tu.",
+      "welcomeWith": "Sei online con altri {n} giocatori. Invio per scrivere, V per parlare.",
+      "whoIs": "In paese: {names}",
+      "chatPlaceholder": "Scrivi un messaggio e premi Invio (Esc per chiudere)",
+      "onAir": "🎙️ A parli",
+      "micReady": "Microfono pronto: tieni premuto V (o 🎙️) per parlare.",
+      "micDenied": "Microfono non disponibile: controlla i permessi del browser.",
+      "voiceNeedsHttps": "La voce funziona solo con il gioco in https."
     },
     "characters": {
       "luca": { "tag": "El véloce", "desc": "El cor püsé de tüti" },
@@ -179,7 +213,7 @@
     },
     "peds": {
       "dodge": ["Ohé!", "Ma te sé mat?!", "Piàn!", "Òcio!", "Va' piàn!", "Eh là!"],
-      "hit": ["Ma va' là!", "Ahi!", "Te gh'è la patente?", "Ma aluraa!", "Dio can!", "Madona vaca!"],
+      "hit": ["Ma va' là!", "Ahi!", "Te gh'è la patente?", "Ma aluraa!", "Dio can!", "Madona vaca!", "Al ta dat sò!"],
       "fight": ["Te vöi?", "Vegn chi!", "Te sé mat!", "Ahi, basta!"],
       "car": ["Ehi! La me machina!", "Làder! Torna chi!", "Ma còssa fet?!", "Dio can, la me machina!"],
       "honk": ["Dai, mòvte!", "Alóra?!", "Svéglia!"],
@@ -203,6 +237,7 @@
       "noReply": "Va bè, bon..."
     },
     "fx": {
+      "glLost": "La scheda video ha esaurito la memoria: ricarica la pagina (chiudi le altre schede del gioco).",
       "stunt": "🤸 Salt acrobàtic! +{reward} €",
       "panino": "🥪 Panìn{source} {count}/{total} · +25 €",
       "paninoSource": " da {src}",

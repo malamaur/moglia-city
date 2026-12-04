@@ -400,6 +400,7 @@ export function animatePerson(g, speed, dt, airborne = false) {
 }
 
 export function speechBubble(text) {
-  const s = makeLabel(text, { size: 38, scale: 0.035, bg: 'rgba(255,255,255,0.95)', color: '#1a1a1a', depthTest: false });
+  // fumetti piccoli: prima erano larghi quanto una casa
+  const s = makeLabel(text, { size: 34, scale: 0.0065, bg: 'rgba(255,255,255,0.95)', color: '#1a1a1a', depthTest: false });
   s.renderOrder = 10; return s;
 }

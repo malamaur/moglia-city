@@ -168,6 +168,14 @@ const panini = await page.evaluate(() => window.__game.stats.panini);
 if (!found || panini < 1) await fail('collezionabile non raccolto');
 console.log('✓ panini collezionabili');
 
+const qual = await page.evaluate(async () => {
+  const g = window.__game, seen = [];
+  for (const q of ['bassa', 'media', 'alta']) { g.GFX.setQuality(q, false); await new Promise((r) => setTimeout(r, 300)); seen.push(g.GFX.level + (g.GFX.aoPass ? '+AO' : '')); }
+  return seen;
+});
+if (qual.join() !== 'bassa,media,alta+AO') await fail('qualità grafica non applicata: ' + qual.join());
+console.log('✓ qualità grafica: ' + qual.join(' → '));
+
 const phone = await page.evaluate(() => { const g = window.__game; g.openPhone(); const open = document.getElementById('phone').style.display === 'block'; g.closePhone(); return open; });
 if (!phone) await fail('telefono non si apre');
 console.log('✓ telefono');

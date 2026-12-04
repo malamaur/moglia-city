@@ -8,6 +8,8 @@ import { prepareOrtofrutta, buildOrtofrutta } from './orto.js';
 import { buildChiesa } from './chiesa.js';
 import { buildMaranga } from './maranga.js';
 import { sunPosition, sunVector, mogliaHours, fetchWeather } from './sky.js';
+import { createOnline } from './online.js';
+import { createGraphics, QUALITY_LEVELS } from './grafica.js';
 import LANG_IT from './lang/it.json';
 import LANG_MOG from './lang/mogliese.json';
 
@@ -32,6 +34,7 @@ function t(path, vars = {}) {
 }
 function applyI18n() {
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+  for (const el of document.querySelectorAll('[data-i18n-ph]')) el.placeholder = t(el.dataset.i18nPh);
 }
 applyI18n();
 document.title = t('meta.title');
@@ -54,7 +57,8 @@ const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 if (isTouch) document.body.classList.add('touch');
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ antialias: !isTouch, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
+  // niente MSAA sul canvas: i bordi li liscia SMAA nella post-elaborazione (src/grafica.js)
+  renderer = new THREE.WebGLRenderer({ antialias: false, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
 } catch (err) {
   try {
     renderer = new THREE.WebGLRenderer({ antialias: false });
@@ -78,6 +82,9 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = D.quality !== 'low'; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 $('game').appendChild(renderer.domElement);
+// se il browser perde il contesto grafico (memoria della scheda video finita) la scena diventa nera:
+// meglio dirlo che lasciare un gioco tutto scuro
+renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); try { toast(t('fx.glLost'), 15000); } catch (_) {} });
 const scene = new THREE.Scene();
 const SKY = new THREE.Color('#a9cbe6'), FOG = new THREE.Color('#d9dedf');
 scene.background = SKY.clone(); scene.fog = new THREE.Fog(SKY.clone(), 220, 1500);
@@ -117,8 +124,9 @@ const vx = (i) => gv[i * 2], vz = (i) => gv[i * 2 + 1];
 
 // ---------------- input ----------------
 const keys = {};
-addEventListener('keydown', (e) => { keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); onKey(e.code); });
-addEventListener('keyup', (e) => { keys[e.code] = false; });
+const typing = (e) => !!(e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'));
+addEventListener('keydown', (e) => { if (typing(e)) return; if (e.code === 'KeyV') { if (!e.repeat && started && NET.active) NET.pttDown(); return; } keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) || (e.code === 'Tab' && NET.active)) e.preventDefault(); onKey(e.code); });
+addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'KeyV') NET.pttUp(); });
 let camYaw = Math.PI, camPitch = isTouch ? 0.34 : 0.28, lastMouse = -10, camDistIdx = isTouch ? 1 : 0;
 const canvas = renderer.domElement;
 let dragging = false, lx = 0, ly = 0;
@@ -151,6 +159,20 @@ const touch = { x: 0, y: 0, active: false };
   const hold = (el, code) => { el.addEventListener('touchstart', (e) => { e.preventDefault(); buzz(); keys[code] = true; if (code === 'Space') onKey('Space'); }); el.addEventListener('touchend', (e) => { e.preventDefault(); keys[code] = false; }); };
   hold($('btnJ'), 'Space'); hold($('btnH'), 'KeyH');
   tap('btnM', 'KeyM'); tap('btnP', 'KeyK'); tap('btnC', 'KeyC'); tap('btnR', 'KeyQ'); tap('btnX', 'KeyJ');
+}
+
+// ---------------- qualità grafica ----------------
+const GFX = createGraphics({ renderer, scene, camera, sun, isTouch, onChange: () => renderQualPick() });
+function skyCover() {
+  if (foggy || weatherFog()) return 1;
+  if (!realWeatherActive()) return 0;
+  const w = weather, wet = w.kind === 'rain' || w.kind === 'drizzle' || w.kind === 'storm' || w.kind === 'snow';
+  return Math.min(1, Math.max(w.clouds, wet ? 0.85 : 0));
+}
+function renderQualPick() {
+  const el = $('qualpick'); if (!el) return;
+  el.innerHTML = QUALITY_LEVELS.map(q => '<button data-q="' + q + '" class="' + (q === GFX.level ? 'sel' : '') + '">' + t('quality.' + q) + '</button>').join('');
+  el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => GFX.setQuality(b.dataset.q)));
 }
 
 // ---------------- audio ----------------
@@ -369,7 +391,7 @@ function tryPunch() {
   if (punchCd > 0.001) return;
   punchCd = 0.40; punchT = 0.30;
   const fx = Math.sin(P.h), fz = Math.cos(P.h);
-  let best = null, bestScore = 1e9;
+  let best = null, bestScore = 1e9, bestKind = 'ped';
   for (const p of peds) {
     if (p.down > 0 || p.inCar) continue;
     const dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz);
@@ -377,9 +399,27 @@ function tryPunch() {
     const dot = d > 1e-3 ? (dx * fx + dz * fz) / d : 1;
     if (dot < 0.1) continue;
     const score = d - dot * 0.6;
-    if (score < bestScore) { bestScore = score; best = p; }
+    if (score < bestScore) { bestScore = score; best = p; bestKind = 'ped'; }
   }
-  if (best) { hitPed(best, fx, fz); return; }
+  // in multiplayer ci si mena anche tra giocatori
+  if (NET.active && NET.connected) for (const rp of NET.players.values()) {
+    if (!rp.seen || rp.car) continue;
+    const dx = rp.x - P.x, dz = rp.z - P.z, d = Math.hypot(dx, dz);
+    if (d > 2.5) continue;
+    const dot = d > 1e-3 ? (dx * fx + dz * fz) / d : 1;
+    if (dot < 0.1) continue;
+    const score = d - dot * 0.6;
+    if (score < bestScore) { bestScore = score; best = rp; bestKind = 'player'; }
+  }
+  if (best) {
+    if (bestKind === 'player') {
+      best.hitT = 1.1;
+      NET.hit(best.id);
+      beep(130, 0.08, 'square', 0.1);
+      shake = Math.max(shake, 0.12);
+    } else hitPed(best, fx, fz);
+    return;
+  }
   // Fumbo e il Maranga non cadono, ma si offendono.
   for (const t of [fumboNpc && { mesh: fumboNpc }, MARANGA && MARANGA.talker]) {
     if (!t || !t.mesh.visible) continue;
@@ -571,7 +611,19 @@ function selectCharacter(i) {
   spawnPlayerMesh();
   for (const el of document.querySelectorAll('.char')) el.classList.toggle('sel', +el.dataset.i === charIdx);
   beep(700, 0.08, 'sine', 0.04);
+  if (NET && NET.connected) NET.setChar(charIdx);
 }
+// Moglia Online: multiplayer, chat e voce (attivo solo sul server con accesso, vedi src/online.js)
+const NET = createOnline({
+  scene, makePerson, animatePerson, makeVehicle, makeLabel, speechBubble, CHARACTERS, t, rng,
+  toast: (m, ms) => toast(m, ms), getAC: () => AC, isMuted: () => muted,
+  onHit: (name) => {
+    damagePlayer(3);
+    shake = Math.max(shake, 0.3);
+    toast(t('online.hitBy', { name }), 1600);
+    beep(110, 0.1, 'square', 0.1);
+  },
+});
 const P = { x: 0, z: 0, y: 0, vy: 0, h: 0, car: null, speed: 0, vx: 0, vz: 0 };
 let drunkT = 0;
 function drinkCampari(name) {
@@ -1215,7 +1267,9 @@ const garage = (() => {
   W.collideCircle(p, 1.2);
   return { x: p.x, z: p.z, name: garageBase.n, osm: !!GARAGE_OSM };
 })();
-{
+// l'officina si vede solo se esiste davvero su OpenStreetMap: niente insegna
+// finta sulla rotonda. La riparazione resta possibile da fermo lì vicino.
+if (GARAGE_OSM) {
   const b = makeBeacon('#2ec4b6', 14, 1.8); b.position.set(garage.x, 0, garage.z);
   const lab = speechBubble('🔧 ' + garage.name); lab.position.y = 5.4; lab.scale.multiplyScalar(0.18); b.add(lab);
   const pad = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.5, 0.08, 24), new THREE.MeshBasicMaterial({ color: '#2ec4b6', transparent: true, opacity: 0.18, depthWrite: false }));
@@ -1231,24 +1285,35 @@ function buildGaspo() {
   // birra sempre in mano: bottiglia attaccata alla mano destra
   const hand = npc.userData.elbowR;
   const beer = new THREE.Group();
-  const glassB = new THREE.MeshPhongMaterial({ color: '#5a3a1e', shininess: 90 });
-  const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.17, 8), glassB); b1.position.y = -0.05; beer.add(b1);
-  const b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.032, 0.07, 8), glassB); b2.position.y = 0.07; beer.add(b2);
-  const lab = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.043, 0.055, 8), new THREE.MeshBasicMaterial({ color: '#f4f4f4' })); lab.position.y = -0.045; beer.add(lab);
-  beer.position.set(0.02, -0.33, 0.07); beer.rotation.z = 0.12;
+  const glassB = new THREE.MeshPhongMaterial({ color: '#f0a000', shininess: 130, specular: 0xffd066 });
+  const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.052, 0.21, 8), glassB); b1.position.y = -0.06; beer.add(b1);
+  const b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.04, 0.08, 8), glassB); b2.position.y = 0.085; beer.add(b2);
+  const lab = new THREE.Mesh(new THREE.CylinderGeometry(0.053, 0.053, 0.07, 8), new THREE.MeshBasicMaterial({ color: '#f4f4f4' })); lab.position.y = -0.055; beer.add(lab);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.02, 8), new THREE.MeshPhongMaterial({ color: '#d4ac0d', shininess: 100 })); cap.position.y = 0.13; beer.add(cap);
+  beer.position.set(0.03, -0.32, 0.13); beer.scale.setScalar(1.25); beer.rotation.z = 0.12;
   hand.add(beer);
   npc.userData.gaspoBeer = beer;
 
-  const v = W.nearestDriveVert(garage.x, garage.z);
-  if (v < 0) return;
-  const e = W.adj[v] && W.adj[v][0];
-  const v2 = e ? e.to : v;
-  const e2 = e ? (W.adj[v2].find(x => x.to !== v) || e) : null;
-  const path = [
-    { x: vx(v), z: vz(v), wait: 4 },
-    { x: vx(v2), z: vz(v2), wait: 3 },
-    { x: e2 ? vx(e2.to) : vx(v), z: e2 ? vz(e2.to) : vz(v), wait: 3 },
-  ];
+  // Gaspo sta davanti al Panificio Ada: sul marciapiede, 4 m di lato
+  // rispetto al segnale della consegna del pane, e cammina avanti e indietro.
+  let path;
+  if (ADA && ADA.giver) {
+    const lp = ADA.labelPos || [ADA.giver.x, ADA.giver.z];
+    const ax = ADA.giver.x - lp[0], az = ADA.giver.z - lp[1], al = Math.hypot(ax, az) || 1;
+    // perpendicolare alla facciata: si cammina lungo la vetrina
+    const sx = az / al, sz = -ax / al;
+    let gx = ADA.giver.x + sx * 5, gz = ADA.giver.z + sz * 5;
+    if (W.insideBuilding(gx, gz)) { gx = ADA.giver.x - sx * 5; gz = ADA.giver.z - sz * 5; }
+    const p1 = { x: gx, z: gz };
+    const p2 = { x: gx + sx * 3, z: gz + sz * 3 };
+    const p3 = { x: gx - sx * 3, z: gz - sz * 3 };
+    const safe = [p1, p2, p3].map(p => W.insideBuilding(p.x, p.z) ? p1 : p);
+    path = safe.map((p, i) => ({ x: p.x, z: p.z, wait: [4, 3, 3][i] }));
+  } else {
+    const v = W.nearestDriveVert(garage.x, garage.z);
+    if (v < 0) return;
+    path = [{ x: vx(v), z: vz(v), wait: 3 }, { x: vx(v) + 4, z: vz(v) + 4, wait: 3 }, { x: vx(v) - 4, z: vz(v) - 4, wait: 3 }];
+  }
   npc.position.set(path[0].x, 0, path[0].z);
   npc.rotation.y = Math.atan2(path[1].x - path[0].x, path[1].z - path[0].z);
   scene.add(npc);
@@ -1278,7 +1343,7 @@ function updateGaspo(dt) {
   animatePerson(gaspoNpc, sp, dt);
   // braccio piegato con la birra, sempre
   const u = gaspoNpc.userData;
-  u.armR.rotation.x = -0.62; u.armR.rotation.z = -0.08; u.elbowR.rotation.x = -1.05;
+  u.armR.rotation.x = -0.8; u.armR.rotation.z = -0.15; u.elbowR.rotation.x = -1.25;
   if (gaspoGiver) {
     gaspoGiver.x = gaspoNpc.position.x; gaspoGiver.z = gaspoNpc.position.z;
     gaspoGiver.beacon.position.set(gaspoNpc.position.x, 0, gaspoNpc.position.z);
@@ -1766,32 +1831,63 @@ function toast(t, ms = 2800) { const el = $('toast'); el.textContent = t; el.cla
 function hint(t) { const el = $('hint'); el.textContent = t; el.style.opacity = 1; hintT = 0.3; }
 
 // ---------------- minimap ----------------
+// Con tutto il comune la mappa a 1 px/m sarebbe un'unica immagine da ~11.000 × 12.000 px (oltre 500 MB):
+// molti browser non riescono ad allocarla, la minimappa resta vuota e anche le texture 3D possono
+// diventare nere per mancanza di memoria. Si usa invece un'anteprima leggera di tutto il comune
+// (0,25 px/m, per la mappa grande da lontano) e piastrelle da 512 m a 1 px/m, disegnate solo
+// quando servono e tenute in una piccola cache.
+const MAP_PAD = 350, MS = 1.0, TILE = 512, OVERVIEW_S = 0.25, TILE_CACHE = 48;
 const [ex0, ez0, ex1, ez1] = D.ext;
-const MAP_PAD = 350;
-// Il canvas della mappa resta sotto i 4096 px: con il comune intero a 1 px/m
-// sarebbe largo oltre 10.000 px e occuperebbe centinaia di MB.
-const MS = Math.min(1, 4096 / Math.max(ex1 - ex0 + MAP_PAD * 2, ez1 - ez0 + MAP_PAD * 2));
-const mapW = Math.ceil((ex1 - ex0 + MAP_PAD * 2) * MS), mapH = Math.ceil((ez1 - ez0 + MAP_PAD * 2) * MS);
-const mapCanvas = document.createElement('canvas'); mapCanvas.width = mapW; mapCanvas.height = mapH;
+const mapW = Math.ceil(ex1 - ex0 + MAP_PAD * 2), mapH = Math.ceil(ez1 - ez0 + MAP_PAD * 2);
 const mx0 = ex0 - MAP_PAD, mz0 = ez0 - MAP_PAD;
+const MAP_BG = '#a3b97f';
+const mapLayers = [];
 {
-  const c = mapCanvas.getContext('2d');
-  c.fillStyle = '#a3b97f'; c.fillRect(0, 0, mapW, mapH);
-  const poly = (p, fill) => { c.beginPath(); for (let i = 0; i < p.length; i += 2) { const X = (p[i] - mx0) * MS, Y = (p[i + 1] - mz0) * MS; i ? c.lineTo(X, Y) : c.moveTo(X, Y); } c.closePath(); c.fillStyle = fill; c.fill(); };
+  const bbox = (p) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < p.length; i += 2) { if (p[i] < a) a = p[i]; if (p[i] > c) c = p[i]; if (p[i + 1] < b) b = p[i + 1]; if (p[i + 1] > d) d = p[i + 1]; } return [a, b, c, d]; };
   const AC_ = { park: '#7fae58', pitch: '#62a24a', pool: '#5bb5d8', parking: '#b8b5ae', cemetery: '#97a888', wood: '#5f8a45', farm: '#c2bb72', farmyard: '#bdb28d', industrial: '#c9c3b8', square: '#ddd3c2', water: '#5a9cc6' };
-  for (const a of D.areas) if (AC_[a.k]) poly(a.p, AC_[a.k]);
-  c.lineCap = 'round'; c.lineJoin = 'round';
-  for (const l of D.lines) { c.strokeStyle = l.k === 'water' ? '#5a9cc6' : '#8d867a'; c.lineWidth = Math.max(1.5, l.w * MS); c.beginPath(); for (let i = 0; i < l.p.length; i += 2) { const X = (l.p[i] - mx0) * MS, Y = (l.p[i + 1] - mz0) * MS; i ? c.lineTo(X, Y) : c.moveTo(X, Y); } c.stroke(); }
-  for (const b of W.blds) poly(b.p, b.k === 'i' ? '#b7b2aa' : '#d8c3a5');
+  for (const a of D.areas) if (AC_[a.k]) mapLayers.push({ p: a.p, fill: AC_[a.k], bb: bbox(a.p) });
+  for (const l of D.lines) mapLayers.push({ p: l.p, stroke: l.k === 'water' ? '#5a9cc6' : '#8d867a', w: Math.max(1.5, l.w), bb: bbox(l.p) });
+  for (const b of W.blds) mapLayers.push({ p: b.p, fill: b.k === 'i' ? '#b7b2aa' : '#d8c3a5', bb: bbox(b.p) });
   const order = ['track', 'path', 'footway', 'cycleway', 'service', 'pedestrian', 'unclassified', 'residential', 'tertiary', 'secondary_link', 'secondary', 'primary'];
   for (const pass of [0, 1]) for (const t of order) for (const r of D.roads) {
     if (r.t !== t) continue;
     const minor = ['track', 'path', 'footway', 'cycleway'].includes(t);
     if (pass === 0 && minor) continue;
-    c.strokeStyle = pass === 0 ? '#6f6a62' : minor ? '#efe6d2' : (t === 'primary' || t === 'secondary' ? '#ffd27a' : '#ffffff');
-    c.lineWidth = Math.max(2, (r.w + (pass === 0 ? 2.5 : 0)) * MS);
-    c.beginPath(); for (let i = 0; i < r.p.length; i += 2) { const X = (r.p[i] - mx0) * MS, Y = (r.p[i + 1] - mz0) * MS; i ? c.lineTo(X, Y) : c.moveTo(X, Y); } c.stroke();
+    mapLayers.push({ p: r.p, stroke: pass === 0 ? '#6f6a62' : minor ? '#efe6d2' : (t === 'primary' || t === 'secondary' ? '#ffd27a' : '#ffffff'), w: Math.max(2, r.w + (pass === 0 ? 2.5 : 0)), bb: bbox(r.p) });
   }
+}
+// disegna la porzione di mondo che parte da (wx, wz) su una tela w×h, con s pixel per metro
+function paintMap(c, wx, wz, w, h, s) {
+  c.fillStyle = MAP_BG; c.fillRect(0, 0, w, h);
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  const x1 = wx + w / s, z1 = wz + h / s;
+  for (const f of mapLayers) {
+    const m = f.w ? f.w : 0;
+    if (f.bb[2] + m < wx || f.bb[0] - m > x1 || f.bb[3] + m < wz || f.bb[1] - m > z1) continue;
+    const p = f.p; c.beginPath();
+    for (let i = 0; i < p.length; i += 2) { const X = (p[i] - wx) * s, Y = (p[i + 1] - wz) * s; i ? c.lineTo(X, Y) : c.moveTo(X, Y); }
+    if (f.fill) { c.closePath(); c.fillStyle = f.fill; c.fill(); } else { c.strokeStyle = f.stroke; c.lineWidth = f.w * s; c.stroke(); }
+  }
+}
+const mapOverview = document.createElement('canvas');
+mapOverview.width = Math.ceil(mapW * OVERVIEW_S); mapOverview.height = Math.ceil(mapH * OVERVIEW_S);
+paintMap(mapOverview.getContext('2d'), mx0, mz0, mapOverview.width, mapOverview.height, OVERVIEW_S);
+const mapTiles = new Map();
+function mapTile(i, j) {
+  const k = i + ',' + j; let t = mapTiles.get(k);
+  if (t) { mapTiles.delete(k); mapTiles.set(k, t); return t; }
+  t = mapTiles.size >= TILE_CACHE ? mapTiles.get(mapTiles.keys().next().value) : document.createElement('canvas');
+  if (mapTiles.size >= TILE_CACHE) mapTiles.delete(mapTiles.keys().next().value);
+  t.width = TILE; t.height = TILE;
+  paintMap(t.getContext('2d'), mx0 + i * TILE, mz0 + j * TILE, TILE, TILE, 1);
+  mapTiles.set(k, t); return t;
+}
+// disegna sul contesto c le piastrelle che coprono il rettangolo di mondo [x0,x1]×[z0,z1];
+// place(wx, wz) restituisce la posizione sul contesto dell'angolo della piastrella, size il suo lato
+function drawMapTiles(c, x0, z0, x1, z1, place, size) {
+  const i0 = Math.max(0, Math.floor((x0 - mx0) / TILE)), i1 = Math.min(Math.ceil(mapW / TILE) - 1, Math.floor((x1 - mx0) / TILE));
+  const j0 = Math.max(0, Math.floor((z0 - mz0) / TILE)), j1 = Math.min(Math.ceil(mapH / TILE) - 1, Math.floor((z1 - mz0) / TILE));
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const [X, Y] = place(mx0 + i * TILE, mz0 + j * TILE); c.drawImage(mapTile(i, j), X, Y, size, size); }
 }
 const mini = $('minimap'), mctx = mini.getContext('2d');
 function drawMinimap() {
@@ -1800,13 +1896,14 @@ function drawMinimap() {
   mctx.beginPath(); mctx.arc(S / 2, S / 2, S / 2 - 2, 0, Math.PI * 2); mctx.clip();
   mctx.fillStyle = '#a3b97f'; mctx.fillRect(0, 0, S, S);
   mctx.translate(S / 2, S / 2); const rot = camYaw - Math.PI; mctx.rotate(rot); mctx.scale(zoom * 1.4, zoom * 1.4);
-  mctx.drawImage(mapCanvas, -(P.x - mx0) * MS, -(P.z - mz0) * MS);
+  { const r = (S / 2) / (zoom * 1.4) * 1.5; drawMapTiles(mctx, P.x - r, P.z - r, P.x + r, P.z + r, (wx, wz) => [wx - P.x, wz - P.z], TILE + 0.5); }
   const dot = (x, z, col, r = 5) => { mctx.beginPath(); mctx.arc((x - P.x) * MS, (z - P.z) * MS, r / (zoom * 1.4), 0, Math.PI * 2); mctx.fillStyle = col; mctx.fill(); mctx.lineWidth = 2 / (zoom * 1.4); mctx.strokeStyle = '#fff'; mctx.stroke(); };
   if (!mission) for (const g of givers) dot(g.x, g.z, g.color, 7);
   for (const v of vehicles) if (v.type === 'vigili' && Math.hypot(v.x - P.x, v.z - P.z) < 200) dot(v.x, v.z, '#1e6bff', 3.5);
-  dot(garage.x, garage.z, '#2ec4b6', 5);
+  if (GARAGE_OSM) dot(garage.x, garage.z, '#2ec4b6', 5);
   for (const st of stunts) if (Math.hypot(st.x - P.x, st.z - P.z) < 220) dot(st.x, st.z, '#f2c200', 4);
   for (const p of panini) if (!p.got && Math.hypot(p.x - P.x, p.z - P.z) < 120) dot(p.x, p.z, '#e8b64c', 3.5);
+  NET.eachPlayer((o) => dot(o.x, o.z, o.tk ? '#2ecc71' : '#ff3bd4', 6));
   mctx.restore();
   // target indicator (clamped to the edge)
   if (mission) {
@@ -1844,7 +1941,9 @@ function drawBigMap() {
   const s = Math.min(w / (ex1 - ex0), h / (ez1 - ez0)) * 0.95 * bigZoom;
   c.fillStyle = '#a3b97f'; c.fillRect(0, 0, w, h);
   const ox = w / 2 - (bigCx - mx0) * s, oy = h / 2 - (bigCz - mz0) * s;
-  c.imageSmoothingQuality = 'high'; c.drawImage(mapCanvas, ox, oy, mapW * s / MS, mapH * s / MS);
+  c.imageSmoothingQuality = 'high'; c.drawImage(mapOverview, ox, oy, mapW * s, mapH * s);
+  // da vicino si sovrappongono le piastrelle dettagliate della parte visibile
+  if (s > OVERVIEW_S * 1.5) drawMapTiles(c, mx0 - ox / s, mz0 - oy / s, mx0 + (w - ox) / s, mz0 + (h - oy) / s, (wx, wz) => [ox + (wx - mx0) * s, oy + (wz - mz0) * s], TILE * s + 0.5);
   const X = (x) => ox + (x - mx0) * s, Y = (z) => oy + (z - mz0) * s;
   c.font = `600 ${Math.max(9, Math.min(14, 11 * Math.sqrt(bigZoom)))}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle';
   for (const l of roadLabels) {
@@ -1858,8 +1957,10 @@ function drawBigMap() {
   if (!mission) for (const g of givers) { c.beginPath(); c.arc(X(g.x), Y(g.z), 9, 0, 7); c.fillStyle = g.color; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke(); c.fillStyle = '#111'; c.strokeText(g.title, X(g.x), Y(g.z) + 20); c.fillText(g.title, X(g.x), Y(g.z) + 20); }
   for (const p of panini) if (!p.got) { c.beginPath(); c.arc(X(p.x), Y(p.z), 3, 0, 7); c.fillStyle = '#e8b64c'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke(); }
   for (const st of stunts) { c.beginPath(); c.arc(X(st.x), Y(st.z), 5, 0, 7); c.fillStyle = '#f2c200'; c.fill(); c.strokeStyle = '#333'; c.lineWidth = 1.5; c.stroke(); }
-  c.beginPath(); c.arc(X(garage.x), Y(garage.z), 7, 0, 7); c.fillStyle = '#2ec4b6'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke();
+  if (GARAGE_OSM) { c.beginPath(); c.arc(X(garage.x), Y(garage.z), 7, 0, 7); c.fillStyle = '#2ec4b6'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke(); }
   if (mission) mission.steps.forEach((st, i) => { if (i < mission.step) return; c.beginPath(); c.arc(X(st.x), Y(st.z), i === mission.step ? 10 : 6, 0, 7); c.fillStyle = i === mission.step ? '#3fa9ff' : 'rgba(63,169,255,.5)'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke(); });
+  c.font = '700 13px system-ui';
+  NET.eachPlayer((o) => { c.beginPath(); c.arc(X(o.x), Y(o.z), 7, 0, 7); c.fillStyle = '#ff3bd4'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); c.lineWidth = 3; c.strokeText(o.name, X(o.x), Y(o.z) - 14); c.fillStyle = '#6b0f5a'; c.fillText(o.name, X(o.x), Y(o.z) - 14); });
   c.save(); c.translate(X(P.x), Y(P.z)); c.rotate(-(P.car ? P.car.h : P.h) + Math.PI);
   c.beginPath(); c.moveTo(0, -12); c.lineTo(8, 9); c.lineTo(0, 4); c.lineTo(-8, 9); c.closePath(); c.fillStyle = '#ff3b30'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); c.restore();
   c.fillStyle = 'rgba(20,24,30,.8)'; c.fillRect(12, h - 34, 360, 24); c.fillStyle = '#fff'; c.font = '12px system-ui'; c.textAlign = 'left';
@@ -1874,6 +1975,9 @@ big.addEventListener('wheel', (e) => { bigZoom = clamp(bigZoom * (e.deltaY < 0 ?
 let foggy = false, started = false;
 function onKey(code) {
   if (!started) return;
+  if (NET.chatOpen) return;
+  if (NET.active && code === 'Tab') { NET.toggleList(); return; }
+  if (NET.active && (code === 'Enter' || code === 'NumpadEnter') && !garageOpen && !phoneOpen) { for (const k in keys) keys[k] = false; NET.openChat(); return; }
   if (marangaOpen) { if (code === 'Escape') closeMaranga(null); return; }
   if (garageOpen || phoneOpen) {
     if (code === 'Escape' || code === 'KeyK' || code === 'KeyE' || code === 'Enter') { closeGarage(); closePhone(); }
@@ -1881,7 +1985,7 @@ function onKey(code) {
   }
   if (code === 'KeyE' || code === 'KeyF' || code === 'Enter') {
     if (gaspoNear && gaspoGiver && !mission) startMission(gaspoGiver);
-    else if (P.car && nearGarage()) openGarage();
+    else if (GARAGE_OSM && P.car && nearGarage()) openGarage();
     else toggleCar();
   }
   if (code === 'KeyQ') radioSwitch(1);
@@ -1894,6 +1998,7 @@ function onKey(code) {
   if (code === 'KeyL') setLightMode(LIGHT_MODES[(LIGHT_MODES.indexOf(lightMode) + 1) % LIGHT_MODES.length]);
   if (code === 'KeyN') { foggy = !foggy; toast(t(foggy ? 'fog.on' : 'fog.off')); }
   if (code === 'KeyC') camDistIdx = (camDistIdx + 1) % 3;
+  if (code === 'KeyG') { const q = GFX.cycle(); toast(t('quality.set', { level: t('quality.' + q) }), 1800); }
   if (code === 'KeyH' && P.car) { horn(); for (const p of peds) if (!p.down && Math.hypot(p.x - P.x, p.z - P.z) < 18 && R() < 0.5) say(p, SHOUTS_DODGE[Math.floor(R() * SHOUTS_DODGE.length)]); }
   if (code === 'KeyJ') tryPunch();
   if (code === 'KeyU') { muted = !muted; toast(t(muted ? 'audio.off' : 'audio.on')); }
@@ -2276,8 +2381,8 @@ function loop(time) {
   requestAnimationFrame(loop);
   let dt = Math.min(0.05, (time - last) / 1000); last = time; now += dt;
   fpsAcc += dt; fpsN++; if (fpsAcc > 1) { fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; }
-  if (!started) { idleCam(dt); renderer.render(scene, camera); return; }
-  if (bigMap) { renderer.render(scene, camera); return; }
+  if (!started) { idleCam(dt); GFX.updateSky(scene.fog.color, sunDir, sunAlt.v, skyCover()); GFX.render(dt); return; }
+  if (bigMap) { GFX.render(dt); return; }
 
   punchCd = punchCd > dt ? punchCd - dt : 0;
   if (punchT > 0) punchT = punchT > dt ? punchT - dt : 0;
@@ -2376,6 +2481,7 @@ function loop(time) {
   updateMaranga(dt);
   updateGaspo(dt);
   updateCamera(dt);
+  NET.update(dt, { x: P.x, z: P.z, y: P.car ? (P.car.y || 0) : P.y, h: P.h, speed: P.speed, car: P.car ? { type: P.car.type, h: P.car.h, steer: P.car.steer, vf: P.car.vf, col: '#' + ((P.car.mesh.userData.bodyMats || [])[0] ? P.car.mesh.userData.bodyMats[0].color.getHexString() : '9a9e9f') } : null });
 
   // labels only when close
   for (const pl of W.places) {
@@ -2438,13 +2544,17 @@ function loop(time) {
   if (hintT > 0) hintT -= dt; else {
     let h = '';
     if (!P.car) { let near = vehicles.some(v => Math.hypot(v.x - P.x, v.z - P.z) < v.spec.len / 2 + 2.5); if (near) h = isTouch ? t('hud.hintEnterCarTouch') : t('hud.hintEnterCar'); }
-    else if (nearGarage() && P.car.speed < 2) h = t('hud.hintGarage');
+    else if (GARAGE_OSM && nearGarage() && P.car.speed < 2) h = t('hud.hintGarage');
     else if (P.car.speed < 1 && !mission) h = isTouch ? '' : t('hud.hintExitCar');
     $('hint').textContent = h; $('hint').style.opacity = h ? 1 : 0;
   }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
   drawMinimap();
-  renderer.render(scene, camera);
+  GFX.updateSky(scene.fog.color, sunDir, sunAlt.v, skyCover());
+  GFX.setFog(fogOn ? 1 : 0);
+  const lowered = GFX.watchFps(fps, dt, started);
+  if (lowered) toast(t('quality.auto', { level: t('quality.' + lowered) }), 5000);
+  GFX.render(dt);
 }
 
 let idleA = 0;
@@ -2484,12 +2594,13 @@ function idleCam(dt) {
   on('marangaYes', () => closeMaranga('maranga.yesReply'));
   on('marangaNo', () => closeMaranga('maranga.noReply'));
 }
-addEventListener('keydown', (e) => { if (started && !garageOpen && !phoneOpen) keyCheat(e.key); });
+addEventListener('keydown', (e) => { if (started && !garageOpen && !phoneOpen && !NET.chatOpen && !typing(e)) keyCheat(e.key); });
 
 $('loading').style.display = 'none';
 $('intro').style.display = 'flex';
 renderLightPick();
 renderLangPick();
+renderQualPick();
 if (lightMode === 'reale') refreshWeather(true);
 $('play').addEventListener('click', () => {
   started = true; $('intro').style.display = 'none'; $('hud').style.display = 'block'; initAudio();
@@ -2500,7 +2611,9 @@ $('play').addEventListener('click', () => {
   camYaw = MUN ? MUN.faceYaw : Math.PI; toast(t('intro.welcome', { name: c.name }), 5000);
   if (lightMode === 'reale') setTimeout(() => toast(t('light.welcome', { weather: weatherText() }), 3500), 5200);
   if (!isTouch) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {} }
+  if (NET.active) NET.connect(charIdx);
 });
+NET.probe();
 requestAnimationFrame(loop);
 window.__game = {
   P, W, vehicles, peds, get fps() { return fps; }, keys, startMission, givers, camera,
@@ -2510,7 +2623,7 @@ window.__game = {
   stats, wanted, cops, panini, stunts, pickups, garage, ACHIEVEMENTS, STATIONS, CHARACTERS, selectCharacter,
   damage: damagePlayer, damageCar, repairCar, crime: setWanted, clearWanted, addMoney, tuneCar, paintCar, radioSwitch,
   get hp() { return hp; }, get armor() { return armor; }, get maxHp() { return maxHp; }, get charIdx() { return charIdx; }, get money() { return money; },
-  FOTO, scene, makePerson, makeVehicle,
+  FOTO, scene, makePerson, makeVehicle, NET, GFX,
   get tod() { return tod; }, setTod: (t) => setGameTime(t), get sunIntensity() { return sun.intensity; },
   get lightMode() { return lightMode; }, setLightMode, get weather() { return weather; }, get weatherState() { return weatherState; },
   setWeather: (w) => { weather = w; weatherState = w ? 'ok' : 'idle'; weatherT = now; }, get sunDir() { return sunDir; }, get rainOn() { return rainMesh.visible; },

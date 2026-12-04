@@ -72,12 +72,21 @@ Elenco di tutto quello che è stato chiesto. Lo stato va aggiornato man mano.
 - [x] **Ferrari e Porsche**: due nuovi tipi di auto con forme e colori
       dedicati, in giro per il paese e molto veloci (fino a 82 m/s), con
       frenata prima delle curve.
-- [x] **Gaspo**: l'omino dell'Officina Gasparini, con cuffia nera, occhiali
-      da sole, maglietta bianca, pantaloni neri e **birra sempre in mano**.
-      Gira vicino all'officina; avvicinandoti ti sfida, premi E per
+- [x] **Gaspo**: l'omino con cuffia nera, occhiali da sole, maglietta bianca,
+      pantaloni neri e **birra verde sempre in mano**. Sta **davanti al
+      Panificio Ada**, non alla rotonda; avvicinandoti ti sfida, premi E per
       accettare. Parte una gara a 3 tappe con una Ferrari davanti a te e
       Gaspo che va forte (circa 77 s sul percorso): difficile ma fattibile.
-      L'HUD mostra a che tappa è Gaspo.
+      L'HUD mostra a che tappa è Gaspo. La sfida si può avviare anche dal
+      telefono. La birra è gialla e ben visibile nella mano destra.
+- [x] **Officina Gasparini fuori dalla rotonda**: l'insegna e il cerchio
+      dell'officina non compaiono più se l'officina non è mappata su OSM.
+      La riparazione resta possibile solo dove c'è un'officina vera.
+- [x] **Vignette più piccole**: i fumetti di Fumbo, Maranga, Gaspo e dei
+      pedoni sono stati rimpiccioliti (non occupano più mezzo schermo).
+- [x] **Pugni tra giocatori online**: in multiplayer un pugno colpisce anche
+      gli altri giocatori; il colpo passa dal server, fa barcollare il
+      bersaglio e toglie salute. Aggiunta la battuta "Al ta dat sò!".
 
 ## Da fare, in ordine
 

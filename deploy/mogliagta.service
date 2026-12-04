@@ -1,0 +1,30 @@
+[Unit]
+Description=MogliaGTA (gioco multiplayer)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=mogliagta
+Group=mogliagta
+WorkingDirectory=__APP_DIR__
+EnvironmentFile=/etc/mogliagta.env
+ExecStart=/usr/bin/env node server/server.mjs
+Restart=always
+RestartSec=3
+
+# protezioni: il servizio legge il codice e scrive solo nella cartella dei dati
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/var/lib/mogliagta
+
+[Install]
+WantedBy=multi-user.target

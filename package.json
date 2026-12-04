@@ -1,6 +1,6 @@
 {
-  "name": "moglia-city",
-  "version": "0.3.0",
+  "name": "mogliagta",
+  "version": "0.4.0",
   "description": "Mini open world 3D nel browser ambientato nelle vie reali di Moglia (MN), costruito con Three.js e dati OpenStreetMap",
   "private": true,
   "type": "module",
@@ -13,15 +13,34 @@
     "spike:three": "node tools/measure-three.mjs",
     "spike:godot": "node tools/measure-godot.mjs",
     "roofs": "python3 tools/orto2roofs.py",
-    "test": "node tests/smoke.mjs"
+    "test": "node tests/smoke.mjs",
+    "start": "node server/server.mjs",
+    "admin": "node server/admin.mjs",
+    "test:server": "node tests/server.mjs",
+    "test:online": "node tests/online.mjs"
   },
-  "keywords": ["threejs", "game", "openstreetmap", "moglia", "mantova", "webgl"],
+  "keywords": [
+    "threejs",
+    "game",
+    "openstreetmap",
+    "moglia",
+    "mantova",
+    "webgl",
+    "multiplayer",
+    "webrtc"
+  ],
   "license": "MIT",
   "dependencies": {
-    "three": "^0.187.0"
+    "n8ao": "^2.1.0",
+    "postprocessing": "^6.39.6",
+    "three": "^0.187.0",
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
     "playwright": "^1.65.1"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
