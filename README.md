@@ -29,6 +29,7 @@ Versione online con accesso riservato: **https://mogliagta.malamaur.it** (vedi [
 - **Piazza Marconi e Municipio dalle foto**: Municipio con la facciata su via XX Settembre; bar Alice con la pensilina e i negozi, Intesa Sanpaolo ocra con lo zoccolo in pietra e la terrazza, palazzina verde col piano terra a mosaico, edificio in cemento a portico, fontana con la sfera nera, monumento "Moglia" sull'isola di via De Amicis e Bar Ristorante Yang con la porta a pagoda. Rifatti su foto del 22/11/2026 (`src/fotorilievi.js`); le sagome restano quelle di OpenStreetMap.
 - **Luce e meteo reali**: in modalità *Moglia adesso* il sole sta dove sta davvero in quel momento sopra Moglia (calcolo astronomico) e il cielo segue il meteo attuale: nuvole, pioggia, neve, temporali con lampi, nebbia e vento. In alternativa *Sempre giorno* tiene luce diurna e sole fisso, *Ciclo di gioco* fa passare un giorno in 12 minuti. La scelta resta memorizzata.
 - **Interfaccia**: minimappa con il nome della via, mappa completa del paese con i nomi delle strade, nebbia della Bassa, controlli touch per telefono; sui telefoni la schermata iniziale è compatta e il tasto "Gioca" è subito visibile.
+- **Grafica in tre livelli**: post-elaborazione con bordi lisci (SMAA), bagliore, tone mapping Neutral e vignettatura (`postprocessing`), ombre morbide negli angoli (N8AO, solo in *Alta*) e cielo a gradiente con l'alone del sole. Si sceglie Bassa, Media o Alta nella schermata iniziale o con `G`; se il computer non regge la qualità scende da sola. Codice in `src/grafica.js`.
 - **Lingua**: italiano predefinito, con tutti i testi in `src/lang/it.json`. Esiste una bozza dialettale (`src/lang/mogliese.json`, attivabile con `?lang=mogliese`) da correggere con un parlante di Moglia. I nomi dei luoghi vengono da OSM e restano nella forma originale, così come la nota di licenza.
 
 | Municipio | Mappa del paese |
@@ -56,6 +57,7 @@ All'avvio hai una compatta sportiva grigia davanti a te: premi `E` per salire e 
 | `C` | cambia distanza della telecamera |
 | `N` | nebbia |
 | `U` | audio on/off |
+| `G` | qualità grafica: bassa → media → alta |
 | `Invio` | chat (solo online; `Esc` chiude) |
 | `V` (tieni premuto) | parla con gli altri giocatori (solo online, serve https) |
 | `Tab` | chi c'è online, con distanza e mezzo (solo online; anche clic su 👥) |

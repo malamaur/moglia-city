@@ -24,6 +24,7 @@
         "radio": "cambia stazione radio · telefono",
         "time": "avanza l'ora · nebbia della Bassa · audio",
         "light": "luce: Moglia adesso · sempre giorno · ciclo di gioco",
+        "quality": "qualità grafica: bassa · media · alta",
         "chat": "chat con gli altri giocatori",
         "voice": "tieni premuto per parlare",
         "list": "chi c'è online"
@@ -48,6 +49,14 @@
       "hintExitCar": "E per scendere · H clacson · Q radio",
       "hintGarage": "E per entrare in officina",
       "missionReward": "{dist} m · ricompensa {reward} €"
+    },
+    "quality": {
+      "label": "Grafica",
+      "bassa": "Bassa",
+      "media": "Media",
+      "alta": "Alta",
+      "set": "Grafica: {level}",
+      "auto": "Il computer fatica: grafica abbassata a {level} (G per cambiarla)"
     },
     "online": {
       "inTownNames": "{n} in paese: {names}",

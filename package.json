@@ -18,9 +18,20 @@
     "test:server": "node tests/server.mjs",
     "test:online": "node tests/online.mjs"
   },
-  "keywords": ["threejs", "game", "openstreetmap", "moglia", "mantova", "webgl", "multiplayer", "webrtc"],
+  "keywords": [
+    "threejs",
+    "game",
+    "openstreetmap",
+    "moglia",
+    "mantova",
+    "webgl",
+    "multiplayer",
+    "webrtc"
+  ],
   "license": "MIT",
   "dependencies": {
+    "n8ao": "^2.1.0",
+    "postprocessing": "^6.39.6",
     "three": "^0.187.0",
     "ws": "^8.23.1"
   },

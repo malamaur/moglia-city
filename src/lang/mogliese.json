@@ -24,6 +24,7 @@
         "radio": "cambia stazión radio · telefòn",
         "time": "avanza l'ora · nebbia de la Bassa · audio",
         "light": "luce: Moglia adès · sempre dì · ciclo de zög",
+        "quality": "qualità grafica: basa · media · alta",
         "chat": "ciàcera cun chi àltar zugadór",
         "voice": "tegn schisà par parlàr",
         "list": "chi gh'è in paés"
@@ -48,6 +49,14 @@
       "hintExitCar": "E per calàr · H clacson · Q radio",
       "hintGarage": "E per andàr in officina",
       "missionReward": "{dist} m · premi {reward} €"
+    },
+    "quality": {
+      "label": "Grafica",
+      "bassa": "Basa",
+      "media": "Media",
+      "alta": "Alta",
+      "set": "Grafica: {level}",
+      "auto": "El computer el fadiga: grafica sbasàda a {level} (G par cambiàrla)"
     },
     "online": {
       "inTownNames": "{n} in paés: {names}",

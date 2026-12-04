@@ -6,6 +6,7 @@ import { prepareLandmarks, buildLandmarks, prepareMunicipio, buildMunicipio } fr
 import { prepareFotorilievi, buildFotorilievi } from './fotorilievi.js';
 import { sunPosition, sunVector, mogliaHours, fetchWeather } from './sky.js';
 import { createOnline } from './online.js';
+import { createGraphics, QUALITY_LEVELS } from './grafica.js';
 import LANG_IT from './lang/it.json';
 import LANG_MOG from './lang/mogliese.json';
 
@@ -43,7 +44,8 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // ---------------- renderer / scene ----------------
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
+  // niente MSAA sul canvas: i bordi li liscia SMAA nella post-elaborazione (src/grafica.js)
+  renderer = new THREE.WebGLRenderer({ antialias: false, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
 } catch (err) {
   try {
     renderer = new THREE.WebGLRenderer({ antialias: false });
@@ -122,6 +124,20 @@ if (isTouch) document.body.classList.add('touch');
   const hold = (el, code) => { el.addEventListener('touchstart', (e) => { e.preventDefault(); keys[code] = true; if (code === 'Space') onKey('Space'); }); el.addEventListener('touchend', (e) => { e.preventDefault(); keys[code] = false; }); };
   hold($('btnJ'), 'Space'); hold($('btnH'), 'KeyH');
   $('btnM').addEventListener('touchstart', (e) => { e.preventDefault(); onKey('KeyM'); });
+}
+
+// ---------------- qualità grafica ----------------
+const GFX = createGraphics({ renderer, scene, camera, sun, isTouch, onChange: () => renderQualPick() });
+function skyCover() {
+  if (foggy || weatherFog()) return 1;
+  if (!realWeatherActive()) return 0;
+  const w = weather, wet = w.kind === 'rain' || w.kind === 'drizzle' || w.kind === 'storm' || w.kind === 'snow';
+  return Math.min(1, Math.max(w.clouds, wet ? 0.85 : 0));
+}
+function renderQualPick() {
+  const el = $('qualpick'); if (!el) return;
+  el.innerHTML = QUALITY_LEVELS.map(q => '<button data-q="' + q + '" class="' + (q === GFX.level ? 'sel' : '') + '">' + t('quality.' + q) + '</button>').join('');
+  el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => GFX.setQuality(b.dataset.q)));
 }
 
 // ---------------- audio ----------------
@@ -1446,6 +1462,7 @@ function onKey(code) {
   if (code === 'KeyL') setLightMode(LIGHT_MODES[(LIGHT_MODES.indexOf(lightMode) + 1) % LIGHT_MODES.length]);
   if (code === 'KeyN') { foggy = !foggy; toast(t(foggy ? 'fog.on' : 'fog.off')); }
   if (code === 'KeyC') camDistIdx = (camDistIdx + 1) % 3;
+  if (code === 'KeyG') { const q = GFX.cycle(); toast(t('quality.set', { level: t('quality.' + q) }), 1800); }
   if (code === 'KeyH' && P.car) { horn(); for (const p of peds) if (!p.down && Math.hypot(p.x - P.x, p.z - P.z) < 18 && R() < 0.5) say(p, SHOUTS_DODGE[Math.floor(R() * SHOUTS_DODGE.length)]); }
   if (code === 'KeyU') { muted = !muted; toast(t(muted ? 'audio.off' : 'audio.on')); }
   if (code === 'KeyR' && P.car) { P.car.h += 0; P.car.vf = 0; P.car.vel.set(0, 0); const v = W.nearestDriveVert(P.car.x, P.car.z); P.car.x = vx(v); P.car.z = vz(v); toast(t('vehicle.reset')); }
@@ -1765,8 +1782,8 @@ function loop(time) {
   requestAnimationFrame(loop);
   let dt = Math.min(0.05, (time - last) / 1000); last = time; now += dt;
   fpsAcc += dt; fpsN++; if (fpsAcc > 1) { fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; }
-  if (!started) { idleCam(dt); renderer.render(scene, camera); return; }
-  if (bigMap) { renderer.render(scene, camera); return; }
+  if (!started) { idleCam(dt); GFX.updateSky(scene.fog.color, sunDir, sunAlt.v, skyCover()); GFX.render(dt); return; }
+  if (bigMap) { GFX.render(dt); return; }
 
   if (P.car) {
     const steps = 2; for (let i = 0; i < steps && P.car; i++) updatePlayerCar(P.car, dt / steps);
@@ -1915,7 +1932,11 @@ function loop(time) {
   }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
   drawMinimap();
-  renderer.render(scene, camera);
+  GFX.updateSky(scene.fog.color, sunDir, sunAlt.v, skyCover());
+  GFX.setFog(fogOn ? 1 : 0);
+  const lowered = GFX.watchFps(fps, dt, started);
+  if (lowered) toast(t('quality.auto', { level: t('quality.' + lowered) }), 5000);
+  GFX.render(dt);
 }
 
 let idleA = 0;
@@ -1956,6 +1977,7 @@ addEventListener('keydown', (e) => { if (started && !garageOpen && !phoneOpen &&
 $('loading').style.display = 'none';
 $('intro').style.display = 'flex';
 renderLightPick();
+renderQualPick();
 if (lightMode === 'reale') refreshWeather(true);
 $('play').addEventListener('click', () => {
   started = true; $('intro').style.display = 'none'; $('hud').style.display = 'block'; initAudio();
@@ -1978,7 +2000,7 @@ window.__game = {
   stats, wanted, cops, panini, stunts, pickups, garage, ACHIEVEMENTS, STATIONS, CHARACTERS, selectCharacter,
   damage: damagePlayer, damageCar, repairCar, crime: setWanted, clearWanted, addMoney, tuneCar, paintCar, radioSwitch,
   get hp() { return hp; }, get armor() { return armor; }, get maxHp() { return maxHp; }, get charIdx() { return charIdx; }, get money() { return money; },
-  FOTO, scene, makePerson, makeVehicle, NET,
+  FOTO, scene, makePerson, makeVehicle, NET, GFX,
   get tod() { return tod; }, setTod: (t) => setGameTime(t), get sunIntensity() { return sun.intensity; },
   get lightMode() { return lightMode; }, setLightMode, get weather() { return weather; }, get weatherState() { return weatherState; },
   setWeather: (w) => { weather = w; weatherState = w ? 'ok' : 'idle'; weatherT = now; }, get sunDir() { return sunDir; }, get rainOn() { return rainMesh.visible; },

@@ -34,6 +34,7 @@
   .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px;margin:14px 0 20px}
   kbd{display:inline-block;min-width:24px;padding:2px 7px;border-radius:6px;background:#2c3440;border:1px solid #4a5464;border-bottom-width:3px;font:600 12px ui-monospace,monospace;text-align:center;color:#fff}
   .lightpick{display:flex;gap:8px;margin:0 0 10px}.lightpick button{flex:1;padding:8px 6px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(35,43,54,.85);color:#fff;font-weight:700;font-size:13px;cursor:pointer}.lightpick button.sel{background:#2e86c1;border-color:#7ad0ff}
+  .picklabel{font-size:11px;letter-spacing:.12em;text-transform:uppercase;opacity:.6;margin:2px 0 6px}
   #play{width:100%;padding:14px;border:0;border-radius:12px;background:#ffb020;color:#1a1200;font-weight:800;font-size:18px;cursor:pointer}
   #play:hover{filter:brightness(1.07)}
   .missions{font-size:13px;opacity:.85;line-height:1.5}
@@ -149,6 +150,7 @@
     <span><kbd>Q</kbd> <kbd>K</kbd></span><span data-i18n="intro.controls.radio">cambia stazion radio · telefon</span>
     <span><kbd>T</kbd> <kbd>N</kbd> <kbd>U</kbd></span><span data-i18n="intro.controls.time">avanza l'ora · nebbia de la Bassa · audio</span>
     <span><kbd>L</kbd></span><span data-i18n="intro.controls.light">luce: Moglia adesso · sempre giorno · ciclo di gioco</span>
+    <span><kbd>G</kbd></span><span data-i18n="intro.controls.quality">qualità grafica: bassa · media · alta</span>
     <span class="onlyonline"><kbd>Invio</kbd></span><span class="onlyonline" data-i18n="intro.controls.chat">chat con gli altri giocatori</span>
     <span class="onlyonline"><kbd>V</kbd></span><span class="onlyonline" data-i18n="intro.controls.voice">tieni premuto per parlare</span>
     <span class="onlyonline"><kbd>Tab</kbd></span><span class="onlyonline" data-i18n="intro.controls.list">chi c'è online</span>
@@ -164,6 +166,8 @@
   <p class="cheatsline" style="font-size:12px;opacity:.6;margin:12px 0 0"><span data-i18n="intro.cheats">Truchi: scriv</span> <b>PANE</b>, <b>SALUTE</b>, <b>LIBERTA</b>, <b>TURBO</b>, <b>SOLE</b>, <b>NOTTE</b></p>
   <div style="height:18px"></div>
   <div class="lightpick" id="lightpick"></div>
+  <div class="picklabel" data-i18n="quality.label">Grafica</div>
+  <div class="lightpick" id="qualpick"></div>
   <button id="play" data-i18n="intro.play">Zöga</button>
   <div class="credit" data-i18n="intro.credit">Strade, edifici e luoghi: © OpenStreetMap contributors, licenza ODbL. Facciate e altezze generate dove mancano i dati.</div>
 </div></div>
