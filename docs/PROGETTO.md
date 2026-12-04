@@ -77,7 +77,8 @@ Per renderla davvero OSM: aggiungere l'attività su OpenStreetMap (es. nodo con 
 | 8 | Telefono con contatti e statistiche | fatto | pannello `#phone`, `renderPhone`, `bribe` |
 | 9 | Ciclo giorno/notte | fatto | `tod`, `updateDayNight`, `skyAt` |
 | 10 | Statistiche e obiettivi (achievement) | fatto | `stats`, `ACHIEVEMENTS`, `checkAchievements` |
-| 11 | Moglia Online: scelta dell'omino | fatto (single player) | `CHARACTERS`, `selectCharacter`, pannello `#chars` |
+| 11 | Moglia Online: scelta dell'omino | fatto | `CHARACTERS`, `selectCharacter`, pannello `#chars` |
+| 12 | Multiplayer, chat e voce con accesso riservato | fatto (sul server) | `server/`, `src/online.js`, `docs/PUBBLICAZIONE.md` |
 
 ### Scelta dell'omino (GTA Online)
 
@@ -90,7 +91,15 @@ Quattro personaggi proposti all'avvio, con statistica diversa:
 | Gigi — il meccanico | sconto 20% in officina |
 | Sara — la turista | +200 € all'ingresso |
 
-**Limite dichiarato:** non c'è ancora il multiplayer reale. Per giocare in due serve un backend (WebSocket/server autoritativo) e quindi hosting: il gioco oggi è un file statico senza servizi esterni. La schermata si chiama "Moglia Online" perché riproduce la selezione personaggio in stile GTA Online. Il multiplayer è la prossima decisione aperta.
+### Multiplayer (dicembre 2026)
+
+Il gioco servito da `server/server.mjs` è online; aperto da file o da GitHub Pages resta single player.
+
+- **Accesso**: username e password creati a mano con `moglia-admin` (nessuna registrazione libera). Il pulsante *Richiedi accesso* salva nome, email, username desiderato e messaggio in `requests.json`; si approva con `moglia-admin approva <n>`. Password in scrypt, sessione in cookie firmato con HMAC; cambiare password o disattivare l'utente invalida le sessioni.
+- **Rete**: WebSocket su `/ws`. Ogni client manda posizione, direzione, veicolo, colore, sterzo e velocità 10 volte al secondo; il server rimanda un'istantanea di tutti 10 volte al secondo e il client interpola con 150 ms di ritardo. Il server non simula nulla: è un ripetitore con controlli sui valori.
+- **Cosa è condiviso**: i giocatori (omino o veicolo che guidano, nome, chi sta parlando). **Cosa resta locale**: traffico, pedoni, polizia, missioni, soldi, panini. Ognuno vede il proprio traffico; le auto parcheggiate sono copie locali, quindi due giocatori possono salire sulla "stessa" auto. Niente collisioni tra giocatori.
+- **Chat**: `Invio`, massimo 200 caratteri, una riga ogni 0,6 s; gli ultimi 30 messaggi arrivano a chi entra.
+- **Voce**: WebRTC a maglia (ogni coppia di giocatori ha una connessione; offre chi ha l'id più basso), premi per parlare con `V`. Il volume scende con la distanza fino a un minimo del 25%. STUN pubblico di Google e TURN facoltativo (coturn con credenziali temporanee). Con molti giocatori la maglia pesa: oltre i 10-12 parlanti servirebbe un server audio (SFU).
 
 ## Lingua, dialetto e localizzazione JSON
 
@@ -240,7 +249,7 @@ Al 22/11/2026:
 ## Cose aperte
 
 1. **Officina Gasparini su OSM**: mapparla su OpenStreetMap per uscire dal fallback.
-2. **Multiplayer reale**: serve un server; decidere se farlo (WebSocket + stanza) o restare single player con selezione personaggio.
+2. **Multiplayer, passi successivi**: missioni in comune, traffico condiviso (server autoritativo), collisioni tra giocatori, voce via SFU se i giocatori diventano tanti.
 3. **Interazioni per negozi OSM**: collegare i POI OSM a funzioni di gioco (es. comprare un panino da Panificio Ada, gelato da K2).
 4. **Ampliamento mappa**: fatto il 22/11/2026, la mappa copre tutto il comune (confine amministrativo, `tools/comune-moglia.overpassql`). L'origine delle coordinate resta fissa sul centro storico; fiumi e grandi aree sono ritagliati sul territorio più 300 m. Restano fuori circa 30 edifici dell'angolo sud-est del vecchio riquadro, che sono in un altro comune. Le officine Falcin e Fabbricese, se fuori dal confine, restano escluse.
 5. **Motore**: prova comparativa fatta con lo stesso GLB in Three.js e Godot 4 (Unity non misurato). Risultati in `docs/ENGINE-SPIKE.md`: la mappa si carica in pochi millisecondi ovunque, quindi il cambio motore si giustifica solo per editor e sistemi integrati, non per il caricamento. Decisione attuale: restare su Three.js finché il gioco è web e single-file.

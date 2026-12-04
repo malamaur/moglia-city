@@ -5,6 +5,7 @@ import { rng, canvasTex, makeLabel } from './util.js';
 import { prepareLandmarks, buildLandmarks, prepareMunicipio, buildMunicipio } from './landmarks.js';
 import { prepareFotorilievi, buildFotorilievi } from './fotorilievi.js';
 import { sunPosition, sunVector, mogliaHours, fetchWeather } from './sky.js';
+import { createOnline } from './online.js';
 import LANG_IT from './lang/it.json';
 import LANG_MOG from './lang/mogliese.json';
 
@@ -28,6 +29,7 @@ function t(path, vars = {}) {
 }
 function applyI18n() {
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+  for (const el of document.querySelectorAll('[data-i18n-ph]')) el.placeholder = t(el.dataset.i18nPh);
 }
 applyI18n();
 document.title = t('meta.title');
@@ -82,8 +84,9 @@ const vx = (i) => gv[i * 2], vz = (i) => gv[i * 2 + 1];
 
 // ---------------- input ----------------
 const keys = {};
-addEventListener('keydown', (e) => { keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); onKey(e.code); });
-addEventListener('keyup', (e) => { keys[e.code] = false; });
+const typing = (e) => !!(e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'));
+addEventListener('keydown', (e) => { if (typing(e)) return; if (e.code === 'KeyV') { if (!e.repeat && started && NET.active) NET.pttDown(); return; } keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); onKey(e.code); });
+addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'KeyV') NET.pttUp(); });
 let camYaw = Math.PI, camPitch = 0.28, lastMouse = -10, camDistIdx = 0;
 const canvas = renderer.domElement;
 let dragging = false, lx = 0, ly = 0;
@@ -286,7 +289,13 @@ function selectCharacter(i) {
   spawnPlayerMesh();
   for (const el of document.querySelectorAll('.char')) el.classList.toggle('sel', +el.dataset.i === charIdx);
   beep(700, 0.08, 'sine', 0.04);
+  if (NET && NET.connected) NET.setChar(charIdx);
 }
+// Moglia Online: multiplayer, chat e voce (attivo solo sul server con accesso, vedi src/online.js)
+const NET = createOnline({
+  scene, makePerson, animatePerson, makeVehicle, makeLabel, speechBubble, CHARACTERS, t, rng,
+  toast: (m, ms) => toast(m, ms), getAC: () => AC, isMuted: () => muted,
+});
 const P = { x: 0, z: 0, y: 0, vy: 0, h: 0, car: null, speed: 0 };
 // spawn in Piazza Matteotti, next to the Municipio
 let spawnPlace = W.places.find(p => /Municipio/.test(p.name)) || { rx: 0, rz: 0 };
@@ -1310,6 +1319,7 @@ function drawMinimap() {
   dot(garage.x, garage.z, '#2ec4b6', 5);
   for (const st of stunts) if (Math.hypot(st.x - P.x, st.z - P.z) < 220) dot(st.x, st.z, '#f2c200', 4);
   for (const p of panini) if (!p.got && Math.hypot(p.x - P.x, p.z - P.z) < 120) dot(p.x, p.z, '#e8b64c', 3.5);
+  NET.eachPlayer((o) => dot(o.x, o.z, o.tk ? '#2ecc71' : '#ff3bd4', 6));
   mctx.restore();
   // target indicator (clamped to the edge)
   if (mission) {
@@ -1363,6 +1373,8 @@ function drawBigMap() {
   for (const st of stunts) { c.beginPath(); c.arc(X(st.x), Y(st.z), 5, 0, 7); c.fillStyle = '#f2c200'; c.fill(); c.strokeStyle = '#333'; c.lineWidth = 1.5; c.stroke(); }
   c.beginPath(); c.arc(X(garage.x), Y(garage.z), 7, 0, 7); c.fillStyle = '#2ec4b6'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke();
   if (mission) mission.steps.forEach((st, i) => { if (i < mission.step) return; c.beginPath(); c.arc(X(st.x), Y(st.z), i === mission.step ? 10 : 6, 0, 7); c.fillStyle = i === mission.step ? '#3fa9ff' : 'rgba(63,169,255,.5)'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke(); });
+  c.font = '700 13px system-ui';
+  NET.eachPlayer((o) => { c.beginPath(); c.arc(X(o.x), Y(o.z), 7, 0, 7); c.fillStyle = '#ff3bd4'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); c.lineWidth = 3; c.strokeText(o.name, X(o.x), Y(o.z) - 14); c.fillStyle = '#6b0f5a'; c.fillText(o.name, X(o.x), Y(o.z) - 14); });
   c.save(); c.translate(X(P.x), Y(P.z)); c.rotate(-(P.car ? P.car.h : P.h) + Math.PI);
   c.beginPath(); c.moveTo(0, -12); c.lineTo(8, 9); c.lineTo(0, 4); c.lineTo(-8, 9); c.closePath(); c.fillStyle = '#ff3b30'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); c.restore();
   c.fillStyle = 'rgba(20,24,30,.8)'; c.fillRect(12, h - 34, 360, 24); c.fillStyle = '#fff'; c.font = '12px system-ui'; c.textAlign = 'left';
@@ -1377,6 +1389,8 @@ big.addEventListener('wheel', (e) => { bigZoom = clamp(bigZoom * (e.deltaY < 0 ?
 let foggy = false, started = false;
 function onKey(code) {
   if (!started) return;
+  if (NET.chatOpen) return;
+  if (NET.active && (code === 'Enter' || code === 'NumpadEnter') && !garageOpen && !phoneOpen) { for (const k in keys) keys[k] = false; NET.openChat(); return; }
   if (garageOpen || phoneOpen) {
     if (code === 'Escape' || code === 'KeyK' || code === 'KeyE' || code === 'Enter') { closeGarage(); closePhone(); }
     return;
@@ -1798,6 +1812,7 @@ function loop(time) {
   if (P.car) stats.km += (P.car.speed || 0) * dt / 1000;
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) { const f = $('flash'); if (f) f.classList.remove('on'); const m = $('flashmsg'); if (m) m.style.opacity = 0; } }
   updateCamera(dt);
+  NET.update(dt, { x: P.x, z: P.z, y: P.car ? (P.car.y || 0) : P.y, h: P.h, speed: P.speed, car: P.car ? { type: P.car.type, h: P.car.h, steer: P.car.steer, vf: P.car.vf, col: '#' + ((P.car.mesh.userData.bodyMats || [])[0] ? P.car.mesh.userData.bodyMats[0].color.getHexString() : '9a9e9f') } : null });
 
   // labels only when close
   for (const pl of W.places) { const d = Math.hypot(pl.x - P.x, pl.z - P.z); pl.label.visible = pl.frazione ? d > 150 && d < 2500 : d < 160; }
@@ -1896,7 +1911,7 @@ function idleCam(dt) {
   on('pMeteo', () => { phoneView = 'meteo'; renderMeteo(); });
   on('pClose', closePhone);
 }
-addEventListener('keydown', (e) => { if (started && !garageOpen && !phoneOpen) keyCheat(e.key); });
+addEventListener('keydown', (e) => { if (started && !garageOpen && !phoneOpen && !NET.chatOpen && !typing(e)) keyCheat(e.key); });
 
 $('loading').style.display = 'none';
 $('intro').style.display = 'flex';
@@ -1911,7 +1926,9 @@ $('play').addEventListener('click', () => {
   camYaw = MUN ? MUN.faceYaw : Math.PI; toast(t('intro.welcome', { name: c.name }), 5000);
   if (lightMode === 'reale') setTimeout(() => toast(t('light.welcome', { weather: weatherText() }), 3500), 5200);
   if (!isTouch) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {} }
+  if (NET.active) NET.connect(charIdx);
 });
+NET.probe();
 requestAnimationFrame(loop);
 window.__game = {
   P, W, vehicles, peds, get fps() { return fps; }, keys, startMission, givers, camera,
@@ -1921,7 +1938,7 @@ window.__game = {
   stats, wanted, cops, panini, stunts, pickups, garage, ACHIEVEMENTS, STATIONS, CHARACTERS, selectCharacter,
   damage: damagePlayer, damageCar, repairCar, crime: setWanted, clearWanted, addMoney, tuneCar, paintCar, radioSwitch,
   get hp() { return hp; }, get armor() { return armor; }, get maxHp() { return maxHp; }, get charIdx() { return charIdx; }, get money() { return money; },
-  FOTO, scene, makePerson, makeVehicle,
+  FOTO, scene, makePerson, makeVehicle, NET,
   get tod() { return tod; }, setTod: (t) => setGameTime(t), get sunIntensity() { return sun.intensity; },
   get lightMode() { return lightMode; }, setLightMode, get weather() { return weather; }, get weatherState() { return weatherState; },
   setWeather: (w) => { weather = w; weatherState = w ? 'ok' : 'idle'; weatherT = now; }, get sunDir() { return sunDir; }, get rainOn() { return rainMesh.visible; },

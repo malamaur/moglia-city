@@ -13,6 +13,8 @@ Un mini open world 3D in terza persona, nel browser, ambientato nelle vie vere d
 - **Vita in paese**: traffico che segue il grafo stradale e pedoni sui marciapiedi, che si scansano e brontolano in dialetto.
 - **Missioni**: consegne del pane (Panificio Ada), taxi (Piazza Marconi), Giro di Moglia a tappe (Piazza della Libertà).
 - **Moglia Online**: si sceglie l'omino tra quattro personaggi con statistiche diverse (velocità, salute, sconti, soldi).
+- **Multiplayer con accesso riservato**: sul server si entra con username e password creati dall'amministratore; chi non li ha preme *Richiedi accesso*. In paese si vedono gli altri giocatori con il nome sopra la testa, a piedi o in auto, anche sulla minimappa e sulla mappa grande.
+- **Chat e voce**: `Invio` apre la chat (i messaggi compaiono anche come fumetto sopra il giocatore), `V` tenuto premuto parla a tutti. La voce viaggia diretta tra i browser (WebRTC) e si sente più piano man mano che ci si allontana.
 - **Inseguimenti**: livello di ricercatezza a stelle, Polizia Locale che insegue, arresto e multa.
 - **Radio in auto**: tre stazioni musicali generate proceduralmente (Radio Bassa, Moglia FM, Riso Dance).
 - **Salute e armatura**: danni da incidente, kit di pronto soccorso, armatura dalle banche, KO e risveglio in piazza.
@@ -52,10 +54,12 @@ All'avvio hai una compatta sportiva grigia davanti a te: premi `E` per salire e 
 | `C` | cambia distanza della telecamera |
 | `N` | nebbia |
 | `U` | audio on/off |
+| `Invio` | chat (solo online; `Esc` chiude) |
+| `V` (tieni premuto) | parla con gli altri giocatori (solo online, serve https) |
 
 Trucchi: digita `PANE`, `SALUTE`, `LIBERTA`, `TURBO`, `SOLE` o `NOTTE`.
 
-Le scelte di progetto, i luoghi OpenStreetMap usati e le cose ancora aperte (multiplayer reale, Officina Gasparini su OSM) sono in [docs/PROGETTO.md](docs/PROGETTO.md).
+Le scelte di progetto, i luoghi OpenStreetMap usati e le cose ancora aperte sono in [docs/PROGETTO.md](docs/PROGETTO.md). Come pubblicarlo sul server DigitalOcean, con login e multiplayer: [docs/PUBBLICAZIONE.md](docs/PUBBLICAZIONE.md).
 
 ## Sviluppo
 
@@ -66,6 +70,19 @@ npm install
 npm run dev      # http://localhost:8000, ricostruisce a ogni modifica
 npm run build    # crea dist/index.html, un unico file autosufficiente
 npm test         # test di fumo nel browser (la prima volta: npx playwright install chromium)
+```
+
+### Server online (login, multiplayer, chat, voce)
+
+```bash
+npm run build
+npm run admin -- aggiungi mauri Mauri   # crea un utente in server-data/ e stampa la password
+npm start                               # http://localhost:8080
+npm run test:server                     # accesso, richieste, sessioni, WebSocket
+npm run test:online                     # due browser che si vedono, si scrivono e si parlano
+```
+
+Aperto da file o da GitHub Pages il gioco resta single player: la parte online si accende solo quando la pagina arriva dal server e c'è una sessione valida.
 ```
 
 `dist/index.html` contiene il gioco, Three.js e la mappa: si può aprire con un doppio clic o caricare su qualunque hosting statico.

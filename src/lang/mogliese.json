@@ -23,7 +23,9 @@
         "map": "mappa del paés · cambia la telecamera",
         "radio": "cambia stazión radio · telefòn",
         "time": "avanza l'ora · nebbia de la Bassa · audio",
-        "light": "luce: Moglia adès · sempre dì · ciclo de zög"
+        "light": "luce: Moglia adès · sempre dì · ciclo de zög",
+        "chat": "ciàcera cun chi àltar zugadór",
+        "voice": "tegn schisà par parlàr"
       },
       "missions": {
         "pane": "consegne del pan a temp",
@@ -45,6 +47,22 @@
       "hintExitCar": "E per calàr · H clacson · Q radio",
       "hintGarage": "E per andàr in officina",
       "missionReward": "{dist} m · premi {reward} €"
+    },
+    "online": {
+      "loggedAs": "{name}",
+      "inTown": "{n} in paés adès",
+      "nobody": "in paés a gh'è ancòra nisün",
+      "logout": "Va' fóra",
+      "reconnecting": "Connessione persa, mi ricollego…",
+      "kicked": "Sei stato disconnesso.",
+      "welcomeAlone": "Sei online: per ora in paese ci sei solo tu.",
+      "welcomeWith": "Sei online con altri {n} giocatori. Invio per scrivere, V per parlare.",
+      "whoIs": "In paese: {names}",
+      "chatPlaceholder": "Scrivi un messaggio e premi Invio (Esc per chiudere)",
+      "onAir": "🎙️ A parli",
+      "micReady": "Microfono pronto: tieni premuto V (o 🎙️) per parlare.",
+      "micDenied": "Microfono non disponibile: controlla i permessi del browser.",
+      "voiceNeedsHttps": "La voce funziona solo con il gioco in https."
     },
     "characters": {
       "luca": { "tag": "El véloce", "desc": "El cor püsé de tüti" },

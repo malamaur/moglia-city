@@ -23,7 +23,9 @@
         "map": "mappa del paese · cambia telecamera",
         "radio": "cambia stazione radio · telefono",
         "time": "avanza l'ora · nebbia della Bassa · audio",
-        "light": "luce: Moglia adesso · sempre giorno · ciclo di gioco"
+        "light": "luce: Moglia adesso · sempre giorno · ciclo di gioco",
+        "chat": "chat con gli altri giocatori",
+        "voice": "tieni premuto per parlare"
       },
       "missions": {
         "pane": "consegne del pane a tempo",
@@ -45,6 +47,22 @@
       "hintExitCar": "E per scendere · H clacson · Q radio",
       "hintGarage": "E per entrare in officina",
       "missionReward": "{dist} m · ricompensa {reward} €"
+    },
+    "online": {
+      "loggedAs": "{name}",
+      "inTown": "{n} in paese adesso",
+      "nobody": "nessuno in paese adesso",
+      "logout": "Esci",
+      "reconnecting": "Connessione persa, mi ricollego…",
+      "kicked": "Sei stato disconnesso.",
+      "welcomeAlone": "Sei online: per ora in paese ci sei solo tu.",
+      "welcomeWith": "Sei online con altri {n} giocatori. Invio per scrivere, V per parlare.",
+      "whoIs": "In paese: {names}",
+      "chatPlaceholder": "Scrivi un messaggio e premi Invio (Esc per chiudere)",
+      "onAir": "🎙️ In onda",
+      "micReady": "Microfono pronto: tieni premuto V (o 🎙️) per parlare.",
+      "micDenied": "Microfono non disponibile: controlla i permessi del browser.",
+      "voiceNeedsHttps": "La voce funziona solo con il gioco in https."
     },
     "characters": {
       "luca": { "tag": "Il veloce", "desc": "Corre più di tutti" },

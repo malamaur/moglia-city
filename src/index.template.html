@@ -94,6 +94,31 @@
   #btnE{right:24px;bottom:120px}#btnJ{right:100px;bottom:40px}#btnH{right:24px;bottom:200px;width:52px;height:52px;font-size:20px}#btnM{right:240px;top:24px;width:46px;height:46px;font-size:18px}
   body.touch #speed{bottom:auto;top:270px;font-size:36px}
   @media (max-width:700px){#minimap{width:150px;height:150px}#street{width:150px;top:176px;font-size:12px}#money{font-size:22px}#mission{max-width:58vw;font-size:12px;top:48px}h1{font-size:30px}.card{padding:20px}}
+  /* Moglia Online: multiplayer, chat e voce */
+  #netbar{display:none;align-items:center;gap:10px;margin:0 0 10px;padding:8px 12px;border-radius:10px;background:rgba(255,59,212,.12);border:1px solid rgba(255,59,212,.35);font-size:13px}
+  #netbar b{color:#ff8ae6}#netcount{opacity:.75;flex:1}
+  #netlogout{border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-weight:700;font-size:12px;cursor:pointer}
+  .onlyonline{display:none!important}body.online .onlyonline{display:inline!important}
+  #chat{position:absolute;left:18px;bottom:76px;width:min(380px,calc(100vw - 36px));pointer-events:none;display:none}
+  body.online #chat{display:block}
+  #chatlog{max-height:180px;overflow:hidden;display:flex;flex-direction:column;gap:3px;font-size:14px;line-height:1.35}
+  #chatlog .msg{background:rgba(15,18,24,.62);padding:4px 10px;border-radius:9px;align-self:flex-start;max-width:100%;overflow-wrap:anywhere;text-shadow:0 1px 2px #000;transition:opacity .6s}
+  #chatlog .msg b{color:#ff8ae6}#chatlog .msg.mine b{color:#ffd166}#chatlog .msg.sys{font-style:italic;opacity:.8;font-size:12px}
+  #chatlog .msg.old{opacity:0}
+  #chat.open{pointer-events:auto}#chat.open #chatlog{overflow-y:auto;max-height:240px}#chat.open #chatlog .msg.old{opacity:.85}
+  #chatform{display:none;margin-top:6px}#chat.open #chatform{display:block}
+  #chatin{width:100%;padding:10px 12px;border-radius:10px;border:2px solid #ffb020;background:rgba(15,18,24,.92);color:#fff;font:inherit;font-size:15px;outline:none;user-select:text;-webkit-user-select:text}
+  #chatwho{font-size:11px;opacity:.7;margin:4px 2px 0}
+  #voicebadge{position:absolute;left:50%;bottom:80px;transform:translateX(-50%);display:none;background:#1e8c46;padding:7px 16px;border-radius:18px;font-weight:800;font-size:14px;box-shadow:0 0 0 4px rgba(46,204,113,.35)}
+  #netstatus{position:absolute;left:50%;top:84px;transform:translateX(-50%);display:none;background:rgba(160,40,40,.85);padding:6px 14px;border-radius:12px;font-weight:700;font-size:13px}
+  #netpeople{position:absolute;right:238px;top:20px;font-weight:800;font-size:13px;color:#ff8ae6;text-shadow:0 1px 3px #000}
+  #btnChat,#btnMic{display:none}
+  body.online #btnChat,body.online #btnMic{display:flex}
+  #btnChat{right:240px;top:80px;width:46px;height:46px;font-size:18px}
+  #btnMic{right:100px;bottom:120px}#btnMic.on{background:rgba(46,204,113,.7);border-color:#9dffb4}
+  body.touch #chat{bottom:auto;top:110px;width:min(300px,52vw)}body.touch #chatlog{max-height:120px;font-size:12px}
+  @media (max-width:700px){#netpeople{right:176px}}
+  body.touch #netpeople{right:296px;top:36px}
 </style>
 </head>
 <body>
@@ -103,6 +128,7 @@
   <h1>Moglia <span>City</span></h1>
   <div class="sub" data-i18n="intro.sub">Un mini open world in de le vie vere de Moglia (MN)</div>
   <div class="online" data-i18n="intro.online">Moglia Online · scegli el tò omin</div>
+  <div id="netbar"><span>🌐 <b id="netname"></b></span><span id="netcount"></span><button id="netlogout" type="button" data-i18n="online.logout">Esci</button></div>
   <div class="chars" id="chars"></div>
   <div class="keys">
     <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span data-i18n="intro.controls.walk">camina · guida (anca i frecce)</span>
@@ -115,6 +141,8 @@
     <span><kbd>Q</kbd> <kbd>K</kbd></span><span data-i18n="intro.controls.radio">cambia stazion radio · telefon</span>
     <span><kbd>T</kbd> <kbd>N</kbd> <kbd>U</kbd></span><span data-i18n="intro.controls.time">avanza l'ora · nebbia de la Bassa · audio</span>
     <span><kbd>L</kbd></span><span data-i18n="intro.controls.light">luce: Moglia adesso · sempre giorno · ciclo di gioco</span>
+    <span class="onlyonline"><kbd>Invio</kbd></span><span class="onlyonline" data-i18n="intro.controls.chat">chat con gli altri giocatori</span>
+    <span class="onlyonline"><kbd>V</kbd></span><span class="onlyonline" data-i18n="intro.controls.voice">tieni premuto per parlare</span>
   </div>
   <div class="missions">
     <div><span class="dot" style="background:#ffb020"></span><b>Panificio Ada</b>: <span data-i18n="intro.missions.pane">consegne del pan a temp</span></div>
@@ -147,6 +175,10 @@
   <div id="speed"></div>
   <div id="hint"></div>
   <div id="toast"></div>
+  <div id="netpeople"></div>
+  <div id="netstatus"></div>
+  <div id="voicebadge" data-i18n="online.onAir">🎙️ In onda</div>
+  <div id="chat"><div id="chatlog" aria-live="polite"></div><form id="chatform" autocomplete="off"><input id="chatin" maxlength="200" enterkeyhint="send" data-i18n-ph="online.chatPlaceholder"><div id="chatwho"></div></form></div>
   <div id="help" data-i18n="hud.help">E sal/scénd · Q radio · K telefon · M mappa · N nebbia · C telecamera</div>
   <div id="touchui">
     <div id="stick"><div id="knob"></div></div>
@@ -154,6 +186,8 @@
     <div class="tb" id="btnJ">⤒</div>
     <div class="tb" id="btnH">📯</div>
     <div class="tb" id="btnM">🗺️</div>
+    <div class="tb" id="btnChat">💬</div>
+    <div class="tb" id="btnMic">🎙️</div>
   </div>
 </div>
 <div id="garage" class="panel">
