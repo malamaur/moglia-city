@@ -10,8 +10,12 @@ const PORT = Number(process.env.PORT || 8000);
 
 function assemble(js) {
   const data = fs.readFileSync('data/moglia.json', 'utf8').replace(/<\//g, '<\\/');
+  const roofs = fs.existsSync('data/roofs.json')
+    ? fs.readFileSync('data/roofs.json', 'utf8').replace(/<\//g, '<\\/')
+    : 'null';
   const safeJs = js.replace(/<\/script/gi, '<\\/script');
   const html = fs.readFileSync('src/index.template.html', 'utf8')
+    .replace('__ROOFS__', () => roofs)
     .replace('__DATA__', () => data)
     .replace('__BUNDLE__', () => safeJs);
   fs.mkdirSync('dist', { recursive: true });

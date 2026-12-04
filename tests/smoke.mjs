@@ -39,7 +39,7 @@ const chr = await page.evaluate(() => {
   if (cards[2]) cards[2].click();
   return { n: cards.length, idx: window.__game.charIdx, name: window.__game.CHARACTERS[window.__game.charIdx].name };
 });
-if (chr.n !== 4 || chr.idx !== 2) await fail('selezione personaggio non funzionante: ' + JSON.stringify(chr));
+if (chr.n < 4 || chr.idx !== 2) await fail('selezione personaggio non funzionante: ' + JSON.stringify(chr));
 console.log('✓ scelta omino:', chr.name);
 
 await page.click('#play');
@@ -171,6 +171,111 @@ console.log('✓ panini collezionabili');
 const phone = await page.evaluate(() => { const g = window.__game; g.openPhone(); const open = document.getElementById('phone').style.display === 'block'; g.closePhone(); return open; });
 if (!phone) await fail('telefono non si apre');
 console.log('✓ telefono');
+
+// pugni: un pedone messo davanti deve cadere dopo tre colpi e far scattare il ricercato
+const punch = await page.evaluate(async () => {
+  const g = window.__game;
+  if (g.P.car) { g.P.car.vf = 0; g.P.car.vel.set(0, 0); g.toggleCar(); }
+  const p = g.peds.find(x => !x.inCar && !x.waiting) || g.peds[0];
+  for (const q of g.peds) if (q !== p) { q.ai = null; q.x += 500; q.z += 500; }
+  p.ai = null; p.fleeT = 0; p.fightT = 0; p.down = 0; p.dodge = 0; p.wound = 0;
+  g.P.y = 0; g.P.vx = g.P.vz = 0;
+  p.x = g.P.x + 1.2; p.z = g.P.z;
+  g.P.h = Math.atan2(p.x - g.P.x, p.z - g.P.z);
+  g.punch();
+  const first = p.wound || 0;
+  const wait = async () => { const t0 = performance.now(); while (performance.now() - t0 < 12000 && g.punchState.t > 0.01) await new Promise(r => setTimeout(r, 100)); };
+  for (let i = 0; i < 3; i++) {
+    await wait();
+    p.x = g.P.x + 1.2; p.z = g.P.z;
+    g.P.h = Math.atan2(p.x - g.P.x, p.z - g.P.z);
+    g.punch();
+  }
+  await new Promise(r => setTimeout(r, 400));
+  return { first, down: p.down > 0, wanted: g.wanted.level };
+});
+if (punch.first < 1 || !punch.down || punch.wanted < 1) await fail('i pugni non funzionano: ' + JSON.stringify(punch));
+console.log('✓ pugni: pedone a terra, ricercato', punch.wanted);
+await page.evaluate(() => window.__game.clearWanted());
+
+// Ortofrutta: deve stare al piano terra del palazzo della mappa, senza
+// invadere la carreggiata di via Venti Settembre.
+const orto = await page.evaluate(() => {
+  const g = window.__game, o = g.orto;
+  if (!o) return { ok: false, why: 'Ortofrutta non costruita' };
+  const roads = g.W.D.roads.filter(r => /venti settembre/i.test(r.n || ''));
+  if (!roads.length) return { ok: false, why: 'via Venti Settembre non trovata' };
+  let minClear = 1e9, half = 2.75;
+  const bad = [];
+  for (const r of roads) {
+    half = Math.max(half, (r.w || 5.5) / 2);
+    for (let i = 0; i < r.p.length - 2; i += 2) {
+      const x0 = r.p[i], z0 = r.p[i + 1], x1 = r.p[i + 2], z1 = r.p[i + 3];
+      for (let k = 0; k <= 20; k++) {
+        const t = k / 20, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+        if (Math.hypot(x - o.x, z - o.z) > 70) continue;
+        for (const f of o.footprints) {
+          const dx = Math.max(f.minx - x, 0, x - f.maxx), dz = Math.max(f.minz - z, 0, z - f.maxz);
+          minClear = Math.min(minClear, Math.hypot(dx, dz));
+        }
+      }
+      for (let k = 0; k <= 4; k++) {
+        const t = k / 4, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+        if (Math.hypot(x - o.x, z - o.z) <= 50 && g.W.insideBuilding(x, z)) bad.push([Math.round(x), Math.round(z)]);
+      }
+    }
+  }
+  return { ok: true, minClear: Math.round(minClear * 10) / 10, half, bad, door: o.door, poi: { x: o.x, z: o.z } };
+});
+if (!orto.ok) await fail('Ortofrutta: ' + orto.why);
+if (orto.minClear < orto.half) await fail('l\'Ortofrutta invade via Venti Settembre: ' + JSON.stringify(orto));
+if (orto.bad.length) await fail('via Venti Settembre bloccata dai palazzi: ' + JSON.stringify(orto.bad.slice(0, 4)));
+console.log('✓ Ortofrutta fuori dalla strada, via libera (' + orto.minClear + ' m dal centro strada)');
+
+const fumbo = await page.evaluate(() => window.__game.fumbo);
+if (!fumbo || (fumbo.visible && fumbo.inside)) await fail('Fumbo è dentro il palazzo: ' + JSON.stringify(fumbo));
+const fumboMove = await page.evaluate(() => {
+  const g = window.__game, a = g.fumbo; let moved = 0, inside = false;
+  for (let i = 0; i < 320; i++) {
+    g.stepFumbo(0.08);
+    const b = g.fumbo; if (!b) break;
+    moved = Math.max(moved, Math.hypot(b.x - a.x, b.z - a.z));
+    if (b.inside) inside = true;
+  }
+  return { moved: Math.round(moved * 10) / 10, inside };
+});
+if (fumboMove.inside || fumboMove.moved < 1) await fail('Fumbo non si muove fuori dal negozio: ' + JSON.stringify(fumboMove));
+console.log('✓ Fumbo cammina fuori dal negozio (' + fumboMove.moved + ' m)');
+
+const race = await page.evaluate(async () => {
+  const g = window.__game;
+  if (g.P.car) { g.P.car.vf = 0; g.P.car.vel.set(0, 0); g.toggleCar(); }
+  if (!g.mission) {
+    g.startMissionById('race');
+    await new Promise(r => setTimeout(r, 400));
+  }
+  const m = g.mission, g0 = g.gaspo, gr = g.gaspoRace;
+  return { id: m && m.id, steps: m && m.total, ferrari: !!(g.raceCar && g.raceCar.type === 'ferrari'), gaspo: !!g0, beer: !!(g0 && g0.beer), rival: !!gr, legs: gr && gr.legs };
+});
+if (race.id !== 'race' || race.steps < 2 || !race.ferrari) await fail('missione sfida Ferrari non avviata: ' + JSON.stringify(race));
+if (!race.gaspo || !race.beer || !race.rival || race.legs < 2) await fail('Gaspo o la sua auto non ci sono: ' + JSON.stringify(race));
+console.log('✓ sfida in paese: Ferrari e', race.steps, 'tappe');
+const gaspoSim = await page.evaluate(() => {
+  const g = window.__game; if (!g.gaspoRace) return { active: false, ended: true, i: 0 };
+  let i = 0;
+  for (; i < 4000 && g.gaspoRace; i++) g.stepGaspo(0.08);
+  return { active: !!g.gaspoRace, ended: !g.mission, i };
+});
+if (gaspoSim.active) await fail('Gaspo si incastra nel percorso della sfida: ' + JSON.stringify(gaspoSim));
+console.log('✓ Gaspo completa il percorso della sfida');
+
+const supercars = await page.evaluate(() => {
+  const v = window.__game.vehicles;
+  const f = v.filter(x => x.type === 'ferrari'), p = v.filter(x => x.type === 'porsche');
+  return { ferrari: f.length, porsche: p.length, maxV: Math.max(0, ...f.map(x => x.spec.maxV), ...p.map(x => x.spec.maxV)) };
+});
+if (supercars.ferrari < 1 || supercars.porsche < 1 || supercars.maxV < 70) await fail('Ferrari/Porsche mancanti o lente: ' + JSON.stringify(supercars));
+console.log('✓ Ferrari e Porsche in giro', JSON.stringify(supercars));
 
 const counts = await page.evaluate(() => ({ veicoli: window.__game.vehicles.length, pedoni: window.__game.peds.length, missioni: window.__game.givers.length, panini: window.__game.panini.length, stunt: window.__game.stunts.length }));
 console.log('✓ mondo popolato', JSON.stringify(counts));

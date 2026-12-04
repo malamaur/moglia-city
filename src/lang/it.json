@@ -17,6 +17,7 @@
         "walk": "cammina · guida (anche frecce)",
         "mouse": "guarda intorno (clic per bloccare il cursore)",
         "run": "corri",
+        "punch": "pugni · clic del mouse",
         "vehicle": "sali / scendi da un veicolo",
         "jump": "salta · freno a mano",
         "horn": "clacson · rimetti l'auto in strada",
@@ -29,6 +30,7 @@
         "pane": "consegne del pane a tempo",
         "taxi": "accompagna i clienti",
         "giro": "gara a tappe",
+        "race": "sfida di Gaspo all'Officina Gasparini",
         "police": "combina guai e scappa alle stelle",
         "garage": "vernice e motore per la tua auto",
         "panini": "20 panini nascosti in paese e 5 stunt jump"
@@ -39,24 +41,28 @@
       "credit": "Strade, edifici e luoghi: © OpenStreetMap contributors, licenza ODbL. Facciate e altezze generate dove mancano i dati."
     },
     "hud": {
-      "help": "E sali/scendi · Q radio · K telefono · M mappa · L luce/meteo · N nebbia · C telecamera",
+      "help": "E sali/scendi · J pugni · Q radio · K telefono · M mappa · L luce/meteo · N nebbia · C telecamera",
       "hintEnterCar": "Premi E per salire",
       "hintEnterCarTouch": "Premi 🚗 per salire",
       "hintExitCar": "E per scendere · H clacson · Q radio",
       "hintGarage": "E per entrare in officina",
-      "missionReward": "{dist} m · ricompensa {reward} €"
+      "missionReward": "{dist} m · ricompensa {reward} €",
+      "gaspo": "🍺 Gaspo: tappa {n}/{total}"
     },
     "characters": {
       "luca": { "tag": "Il veloce", "desc": "Corre più di tutti" },
       "ada": { "tag": "La fornaia", "desc": "Salute da vendemmia" },
       "gigi": { "tag": "Il meccanico", "desc": "Officina con sconto" },
-      "sara": { "tag": "La turista", "desc": "+200 € in tasca" }
+      "sara": { "tag": "La turista", "desc": "+200 € in tasca" },
+      "fumbo": { "tag": "Il fumatore", "desc": "Fuma sempre e non ha fretta" }
     },
     "vehicles": {
       "utilitaria": "Utilitaria",
       "berlina": "Berlina",
       "compatta": "Compatta sportiva",
       "sportiva": "Sportiva",
+      "ferrari": "Ferrari",
+      "porsche": "Porsche",
       "furgone": "Furgone",
       "camion": "Camion",
       "autobus": "Autobus",
@@ -88,6 +94,22 @@
         "title": "Giro di Moglia",
         "start": "🏁 Via! Passa da tutte le tappe prima che scada il tempo.",
         "step": "Tappa {n}/{total}: {name}"
+      },
+      "race": {
+        "title": "Sfida in paese",
+        "start": "🏎️ Sfida! La Ferrari è qui davanti: passa dalle tappe prima che scada il tempo.",
+        "step": "Tappa {n}/{total}: {name}",
+        "needCar": "Per la sfida ti serve un'auto!",
+        "car": "Ferrari della sfida",
+        "challenge": "Gara in macchina? Vado forte, ma te podet rivàrgh!",
+        "pressE": "Premi E per accettare la sfida di Gaspo",
+        "gaspoWins": "🍺 Gaspo ha vinto la sfida! Riprova."
+      },
+      "bar": {
+        "title": "Giro dei bar",
+        "start": "🍺 Giro dei bar: passa da tutti i bar del paese e bevi un Campari Soda a ogni tappa!",
+        "step": "Bar {n}/{total}: {name}",
+        "drink": "🍹 Campari Soda al {name}! Alla salute!"
       }
     },
     "wanted": {
@@ -135,6 +157,8 @@
         "taxi": "Chiama un cliente da caricare",
         "pane": "Nuova consegna del pane",
         "giro": "Gara a tappe per il paese",
+        "race": "Chiama Gaspo per una sfida in paese",
+      "bar": "Giro dei bar con Campari Soda",
         "police": "Paga la multa e azzera il ricercato",
         "meteo": "Moglia adesso, sempre giorno o ciclo di gioco"
       },
@@ -156,9 +180,27 @@
     "peds": {
       "dodge": ["Ohé!", "Ma sei matto?!", "Piano!", "Occhio!", "Va' pian!", "Eh là!"],
       "hit": ["Ma va' là!", "Ahia!", "Te ghe l'patente?", "Ma dai!"],
+      "fight": ["Vuoi fare a botte?", "Vieni qui!", "Sei matto!", "Ahia! Basta!"],
       "car": ["Ehi! La mia macchina!", "Ladro! Torna qui!", "Ma cosa fai?!"],
       "honk": ["Dai, muoviti!", "Allora?!", "Sveglia!"],
-      "driverLost": "La mia macchina!"
+      "driverLost": "La mia macchina!",
+      "drunk": ["Buo...", "Sei mio amico!", "Un altro giro!", "Viva Moglia!", "Il mondo gira!", "Chi mi prende?", "Ahi, la testa!"]
+    },
+    "shop": {
+      "enter": "Ortofrutta Bergamini · sei entrato",
+      "exit": "Sei uscito dall'Ortofrutta",
+      "hintEnter": "E per entrare nell'Ortofrutta",
+      "hintExit": "E per uscire"
+    },
+    "fumbo": {
+      "near": "Qua ghet?"
+    },
+    "maranga": {
+      "ask": "Ghet na sigareta?",
+      "yes": "Sì, te la do",
+      "no": "No, rangiat",
+      "yesReply": "Grassie, te sé un amig!",
+      "noReply": "Va bè, bon..."
     },
     "fx": {
       "stunt": "🤸 Stunt jump! +{reward} €",
@@ -166,6 +208,7 @@
       "paninoSource": " da {src}",
       "health": "❤️ Salute ripristinata",
       "armor": "🛡️ Armatura ripristinata",
+      "knockout": "👊 KO! +{reward} €",
       "wrecked": "💥 Auto distrutta!"
     },
     "hints": {

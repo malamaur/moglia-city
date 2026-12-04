@@ -6,12 +6,14 @@ Un mini open world 3D in terza persona, nel browser, ambientato nelle vie vere d
 
 ## Cosa c'è
 
-- **Mappa reale**: 302 tratti di strada con nome e sensi unici, 1.920 edifici con la sagoma vera, canali, parchi, piazze e luoghi con nome, tutto da OpenStreetMap.
+- **Mappa reale**: 451 tratti di strada con nome e sensi unici, 3.278 edifici con la sagoma vera, canali, parchi, piazze e luoghi con nome, tutto da OpenStreetMap.
+- **Facciate in 3D**: sui muri che danno sulla strada ogni edificio riceve finestre con vetri e cornici, persiane colorate, davanzali, portoni, zoccolo e cornicione; i negozi con nome OSM hanno l'insegna. Gli edifici fuori mano mantengono la texture dipinta.
 - **Edifici ricostruiti a mano**: il Panificio Ada (con la casa in mattoni accanto) e il Municipio, modellati da foto.
-- **Gameplay**: si cammina, si corre e si salta. Si sale su qualunque veicolo: utilitarie, berline, sportive, furgoni, camion, autobus, motocarri, trattori e auto della Polizia Locale.
+- **Gameplay**: si cammina, si corre, si salta e si menano le mani (tre colpi e il pedone va a terra). Si sale su qualunque veicolo: utilitarie, berline, sportive, **Ferrari e Porsche**, furgoni, camion, autobus, motocarri, trattori e auto della Polizia Locale.
 - **Fisica e incidenti**: urti con scambio di quantità di moto in base alla massa, danni alle auto, fumo dal cofano, incendio ed esplosione con detriti, segni delle gomme in derapata, rollio e beccheggio, stop e clacson. La salute dell'auto appare in HUD e si ripara in officina.
 - **Vita in paese**: traffico che segue il grafo stradale e pedoni sui marciapiedi, che si scansano e brontolano in dialetto.
-- **Missioni**: consegne del pane (Panificio Ada), taxi (Piazza Marconi), Giro di Moglia a tappe (Piazza della Libertà).
+- **Missioni**: consegne del pane (Panificio Ada), taxi (Piazza Marconi), Giro di Moglia a tappe (Piazza della Libertà), Giro dei bar con Campari Soda e **Sfida di Gaspo**: l'omino dell'officina, birra in mano, ti sfida a una gara in macchina con la sua Porsche nera. Difficile ma fattibile.
+- **Ortofrutta Bergamini**: al piano terra del palazzo OSM su via Venti Settembre, con vetrine, tenda, ceste di frutta e insegna. Fumbo, quando non è il personaggio scelto, passeggia lì davanti e chiede "Qua ghet?".
 - **Moglia Online**: si sceglie l'omino tra quattro personaggi con statistiche diverse (velocità, salute, sconti, soldi).
 - **Inseguimenti**: livello di ricercatezza a stelle, Polizia Locale che insegue, arresto e multa.
 - **Radio in auto**: tre stazioni musicali generate proceduralmente (Radio Bassa, Moglia FM, Riso Dance).
@@ -25,7 +27,7 @@ Un mini open world 3D in terza persona, nel browser, ambientato nelle vie vere d
 - **Piazza Marconi e Municipio dalle foto**: Municipio con la facciata su via XX Settembre; bar Alice con la pensilina e i negozi, Intesa Sanpaolo ocra con lo zoccolo in pietra e la terrazza, palazzina verde col piano terra a mosaico, edificio in cemento a portico, fontana con la sfera nera, monumento "Moglia" sull'isola di via De Amicis e Bar Ristorante Yang con la porta a pagoda. Rifatti su foto del 22/11/2026 (`src/fotorilievi.js`); le sagome restano quelle di OpenStreetMap.
 - **Luce e meteo reali**: in modalità *Moglia adesso* il sole sta dove sta davvero in quel momento sopra Moglia (calcolo astronomico) e il cielo segue il meteo attuale: nuvole, pioggia, neve, temporali con lampi, nebbia e vento. In alternativa *Sempre giorno* tiene luce diurna e sole fisso, *Ciclo di gioco* fa passare un giorno in 12 minuti. La scelta resta memorizzata.
 - **Interfaccia**: minimappa con il nome della via, mappa completa del paese con i nomi delle strade, nebbia della Bassa, controlli touch per telefono; sui telefoni la schermata iniziale è compatta e il tasto "Gioca" è subito visibile.
-- **Lingua**: italiano predefinito, con tutti i testi in `src/lang/it.json`. Esiste una bozza dialettale (`src/lang/mogliese.json`, attivabile con `?lang=mogliese`) da correggere con un parlante di Moglia. I nomi dei luoghi vengono da OSM e restano nella forma originale, così come la nota di licenza.
+- **Lingua**: dialetto predefinito (`src/lang/mogliese.json`), con la versione italiana scegliibile dal selettore o con `?lang=it` (`src/lang/it.json`). La bozza dialettale va corretta con un parlante di Moglia. I nomi dei luoghi vengono da OSM e restano nella forma originale, così come la nota di licenza.
 
 | Municipio | Mappa del paese |
 |---|---|
@@ -40,8 +42,9 @@ All'avvio hai una compatta sportiva grigia davanti a te: premi `E` per salire e 
 | `W A S D` / frecce | cammina · guida |
 | Mouse | guarda intorno (clic per bloccare il cursore) |
 | `Shift` | corri |
+| `J` / clic | mena le mani (tre colpi e il pedone va a terra) |
 | `Spazio` | salta · freno a mano |
-| `E` | sali / scendi da un veicolo |
+| `E` | sali / scendi da un veicolo · accetta la sfida di Gaspo |
 | `H` | clacson |
 | `R` | rimetti l'auto in strada |
 | `Q` / `Z` | stazione radio successiva / precedente (in auto) |

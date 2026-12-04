@@ -38,6 +38,8 @@ const CAR_SHAPES = {
   utilitaria: { L: 3.72, W: 1.66, wz: 1.2, r: 0.31, nose: 0.66, belt: 0.96, H: 1.52, ws: 0.72, wt: -0.05, re: -1.5, rw: -1.8, deck: 0.98, hatch: true, b: -0.72 },
   berlina: { L: 4.55, W: 1.8, wz: 1.36, r: 0.33, nose: 0.66, belt: 0.98, H: 1.45, ws: 1.0, wt: 0.15, re: -0.95, rw: -1.55, deck: 1.02, hatch: false, b: -0.45 },
   sportiva: { L: 4.42, W: 1.86, wz: 1.3, r: 0.34, nose: 0.56, belt: 0.88, H: 1.27, ws: 0.82, wt: -0.15, re: -0.85, rw: -1.6, deck: 0.94, hatch: false, b: null },
+  ferrari: { L: 4.64, W: 1.98, wz: 1.42, r: 0.35, nose: 0.48, belt: 0.83, H: 1.16, ws: 0.78, wt: -0.22, re: -0.8, rw: -1.72, deck: 0.89, hatch: false, b: null },
+  porsche: { L: 4.5, W: 1.88, wz: 1.36, r: 0.35, nose: 0.52, belt: 0.9, H: 1.29, ws: 0.72, wt: -0.08, re: -0.98, rw: -1.74, deck: 0.94, hatch: true, b: -0.5 },
   compatta: { L: 4.29, W: 1.79, wz: 1.31, r: 0.345, nose: 0.66, belt: 0.98, H: 1.46, ws: 0.82, wt: 0.02, re: -1.55, rw: -1.95, deck: 0.98, hatch: true, b: -0.62 },
 };
 CAR_SHAPES.vigili = CAR_SHAPES.berlina;
@@ -102,7 +104,7 @@ export const CAR_COLORS = ['#c0392b', '#2e86c1', '#f4f6f7', '#1c2833', '#7f8c8d'
 
 function buildCar(g, type, color, headM, tailM, wheels) {
   const G = carGeometries(type), c = G.c, Lf = c.L / 2;
-  const body = paint(color), sport = type === 'sportiva' || type === 'compatta';
+  const body = paint(color), sport = ['sportiva', 'compatta', 'ferrari', 'porsche'].includes(type);
   const roofMat = type === 'compatta' ? new THREE.MeshPhongMaterial({ color: '#141516', shininess: 110, specular: 0x666666 }) : body;
   const add = (geo, m) => { const o = new THREE.Mesh(geo, m); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
   add(G.body, body); add(G.cabin, glass); add(G.roof, roofMat);
@@ -135,8 +137,22 @@ function buildCar(g, type, color, headM, tailM, wheels) {
     g.add(box(c.W - 0.36, 0.05, 0.22, roofMat, 0, c.H + 0.0, c.re - 0.05));
     g.add(box(c.W - 0.2, 0.04, 0.12, plastic, 0, 0.27, Lf + 0.08));
   }
+  if (type === 'ferrari') {
+    // alettone posteriore e prese d'aria laterali nere
+    g.add(box(c.W - 0.2, 0.05, 0.4, body, 0, c.deck + 0.24, -Lf + 0.32));
+    for (const sx of [1, -1]) {
+      g.add(box(0.06, 0.22, 0.1, body, sx * (c.W / 2 - 0.28), c.deck + 0.13, -Lf + 0.34));
+      g.add(box(0.3, 0.16, 0.7, plastic, sx * (c.W / 2 - 0.02), 0.56, -0.25));
+    }
+    g.add(box(0.16, 0.1, 0.04, new THREE.MeshBasicMaterial({ color: '#f4d03f' }), 0, c.nose - 0.02, Lf + 0.08));
+  }
+  if (type === 'porsche') {
+    // coda a papera e minigonne nere
+    g.add(box(c.W - 0.42, 0.07, 0.24, body, 0, c.deck + 0.03, -Lf + 0.18));
+    for (const sx of [1, -1]) g.add(box(0.04, 0.08, c.L - 1.2, plastic, sx * (c.W / 2 + 0.005), 0.3, 0));
+  }
   // ruote
-  const rimMat = type === 'compatta' ? rimBlack : rimSilver;
+  const rimMat = type === 'compatta' || type === 'porsche' ? rimBlack : rimSilver;
   const sc = c.r / 0.36;
   for (const [x, z] of [[-c.W / 2 + 0.17, c.wz], [c.W / 2 - 0.17, c.wz], [-c.W / 2 + 0.17, -c.wz], [c.W / 2 - 0.17, -c.wz]]) {
     const w = wheel(x, z, sc, rimMat, sport ? 10 : 5); g.add(w); wheels.push(w);
@@ -218,7 +234,9 @@ export function makeVehicle(type, color) {
       bar.add(bl, br, box(1.15, 0.05, 0.3, plastic, 0, -0.07, 0)); g.add(bar); g.userData.siren = [bl, br];
     }
     const c = r.c;
-    spec = type === 'sportiva' ? { len: c.L, wid: c.W, maxV: 56, acc: 13, steer: 0.7, height: 1.3 }
+    spec = type === 'ferrari' ? { len: c.L, wid: c.W, maxV: 82, acc: 21, steer: 0.72, height: 1.2 }
+      : type === 'porsche' ? { len: c.L, wid: c.W, maxV: 76, acc: 18, steer: 0.72, height: 1.3 }
+      : type === 'sportiva' ? { len: c.L, wid: c.W, maxV: 56, acc: 13, steer: 0.7, height: 1.3 }
       : type === 'compatta' ? { len: c.L, wid: c.W, maxV: 54, acc: 12, steer: 0.7, height: 1.48 }
       : type === 'berlina' || type === 'vigili' ? { len: c.L, wid: c.W, maxV: 46, acc: 8.5, steer: 0.6, height: 1.5 }
       : { len: c.L, wid: c.W, maxV: 38, acc: 7.5, steer: 0.65, height: 1.55 };
@@ -273,7 +291,8 @@ export function makePerson(rand, opts = {}) {
   const skirt = opts.skirt != null ? opts.skirt : (longHair && rand() < 0.35);
   const coat = opts.coat != null ? opts.coat : (!opts.shirt && rand() < 0.55); // novembre: tanti cappotti
   const top = coat ? ml(opts.coatColor || pick(COAT)) : shirt;
-  const shoe = ml(pick(SHOES));
+  const shoe = ml(opts.shoes || pick(SHOES));
+  const bald = !!opts.bald;
   const s = opts.scale || (0.9 + rand() * 0.18);
   const M = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; return o; };
 
@@ -293,15 +312,44 @@ export function makePerson(rand, opts = {}) {
   else if (skirt) torso.add(M(PG.skirt, pants, 0, -0.1, 0)).scale.z = 0.72;
   if (coat && rand() < 0.4) { const sc = M(PG.scarf, ml(pick(SHIRT)), 0, 0.72, 0); sc.rotation.x = Math.PI / 2; sc.scale.set(1.2, 1.0, 1); torso.add(sc); }
   torso.add(M(PG.neck, skin, 0, 0.74, 0));
+  // dolcevita giallo sotto il cardigan aperto
+  if (opts.turtleneck) {
+    torso.add(M(new THREE.CylinderGeometry(0.075, 0.082, 0.18, 10), ml(opts.turtleneck), 0, 0.72, 0));
+    torso.add(M(new THREE.BoxGeometry(0.15, 0.46, 0.02), ml(opts.turtleneck), 0, 0.38, 0.17));
+  }
+  // borsello portato davanti, alla vita
+  if (opts.fanny) {
+    torso.add(M(new THREE.BoxGeometry(0.28, 0.13, 0.09), ml(opts.fanny), 0, 0.05, 0.15));
+    torso.add(M(new THREE.BoxGeometry(0.24, 0.015, 0.02), ml('#c8a24a'), 0, 0.08, 0.20));
+  }
   const head = new THREE.Group(); head.position.y = 0.78; torso.add(head);
   const hd = M(PG.head, skin, 0, 0.11, 0); hd.scale.set(0.95, 1.12, 1.02); head.add(hd);
-  const hr = M(PG.hair, hair, 0, 0.13, -0.01); hr.rotation.x = -0.25; head.add(hr);
-  if (longHair) { const lh = M(PG.long, hair, 0, 0.02, -0.005); head.add(lh); }
+  if (!bald) {
+    const hr = M(PG.hair, hair, 0, 0.13, -0.01); hr.rotation.x = -0.25; head.add(hr);
+    if (longHair) { const lh = M(PG.long, hair, 0, 0.02, -0.005); head.add(lh); }
+  }
+  // cuffia di lana gialla, per Fumbo d'inverno
+  if (opts.beanie) {
+    head.add(M(new THREE.SphereGeometry(0.118, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.56), ml(opts.beanie), 0, 0.15, 0));
+    const brim = M(new THREE.TorusGeometry(0.112, 0.018, 6, 14), ml(opts.beanie), 0, 0.155, 0);
+    brim.rotation.x = Math.PI / 2; head.add(brim);
+  }
   head.add(M(PG.nose, skin, 0, 0.1, 0.105));
   for (const x of [-0.037, 0.037]) head.add(M(PG.eye, ml('#1a1a1a'), x, 0.135, 0.094));
+  // occhiali da sole neri (Gaspo)
+  if (opts.sunglasses) {
+    head.add(M(new THREE.BoxGeometry(0.135, 0.012, 0.012), ml('#111'), 0, 0.142, 0.098));
+    for (const x of [-0.037, 0.037]) head.add(M(new THREE.BoxGeometry(0.058, 0.042, 0.012), ml('#0d0d0d'), x, 0.132, 0.1));
+  }
+  // barba e baffi grigi (il Maranga)
+  if (opts.beard) {
+    head.add(M(new THREE.BoxGeometry(0.145, 0.10, 0.08), ml(opts.beard), 0, 0.052, 0.085));
+    head.add(M(new THREE.BoxGeometry(0.095, 0.025, 0.03), ml(opts.beard), 0, 0.092, 0.108));
+  }
   if (opts.cap) { head.add(M(PG.cap, ml(opts.cap), 0, 0.21, 0)); head.add(M(PG.visor, ml(opts.cap), 0, 0.18, 0.1)); }
 
   const arms = [];
+  let cigTip = null;
   for (const sx of [-1, 1]) {
     const sh = new THREE.Group(); sh.position.set(sx * 0.215, 0.66, 0); torso.add(sh);
     sh.add(M(PG.upper, top, 0, -0.15, 0));
@@ -311,9 +359,22 @@ export function makePerson(rand, opts = {}) {
     sh.rotation.z = sx * 0.06;
     arms.push([sh, el]);
   }
+  // sigaretta sempre accesa, nella mano destra
+  if (opts.cigarette) {
+    const hand = arms[1][1];
+    const cig = new THREE.Group();
+    const paper = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.08, 6), ml('#f2efe8'));
+    paper.rotation.z = Math.PI / 2;
+    const ember = new THREE.Mesh(new THREE.SphereGeometry(0.010, 6, 4), new THREE.MeshBasicMaterial({ color: '#ff6a2a' }));
+    ember.position.x = 0.045;
+    cig.add(paper, ember);
+    cig.position.set(0.02, -0.31, 0.03);
+    hand.add(cig);
+    cigTip = ember;
+  }
   for (const [hip] of legs) g.add(hip);
   g.scale.setScalar(s);
-  g.userData = { legL: legs[0][0], legR: legs[1][0], kneeL: legs[0][1], kneeR: legs[1][1], armL: arms[0][0], armR: arms[1][0], elbowL: arms[0][1], elbowR: arms[1][1], head, torso, torsoY: 0.95, phase: rand() * 6 };
+  g.userData = { legL: legs[0][0], legR: legs[1][0], kneeL: legs[0][1], kneeR: legs[1][1], armL: arms[0][0], armR: arms[1][0], elbowL: arms[0][1], elbowR: arms[1][1], head, torso, torsoY: 0.95, phase: rand() * 6, cigTip };
   return g;
 }
 

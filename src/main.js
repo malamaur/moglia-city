@@ -4,12 +4,15 @@ import { makeVehicle, makePerson, animatePerson, speechBubble, CAR_COLORS } from
 import { rng, canvasTex, makeLabel } from './util.js';
 import { prepareLandmarks, buildLandmarks, prepareMunicipio, buildMunicipio } from './landmarks.js';
 import { prepareFotorilievi, buildFotorilievi } from './fotorilievi.js';
+import { prepareOrtofrutta, buildOrtofrutta } from './orto.js';
+import { buildChiesa } from './chiesa.js';
+import { buildMaranga } from './maranga.js';
 import { sunPosition, sunVector, mogliaHours, fetchWeather } from './sky.js';
 import LANG_IT from './lang/it.json';
 import LANG_MOG from './lang/mogliese.json';
 
 // Tutti i testi di gioco stanno in src/lang/*.json. t('gruppo.chiave', { var }) risolve {var}.
-// Lingua predefinita: italiano. La bozza in dialetto si attiva con ?lang=mogliese.
+// Lingua predefinita: dialetto. L'italiano resta scegliibile dal selettore o con ?lang=it.
 function pickLang() {
   try {
     const q = new URLSearchParams(location.search).get('lang');
@@ -17,9 +20,10 @@ function pickLang() {
     const saved = localStorage.getItem('moglia_lang');
     if (saved === 'it' || saved === 'mogliese') return saved;
   } catch (_) {}
-  return 'it';
+  return 'mogliese';
 }
-const L = pickLang() === 'mogliese' ? LANG_MOG : LANG_IT;
+const LANG = pickLang();
+const L = LANG === 'mogliese' ? LANG_MOG : LANG_IT;
 const T = L.text;
 function t(path, vars = {}) {
   let v = path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), T);
@@ -33,15 +37,24 @@ applyI18n();
 document.title = t('meta.title');
 
 const D = JSON.parse(document.getElementById('moglia-data').textContent);
+const roofsEl = document.getElementById('moglia-roofs');
+if (roofsEl) {
+  try {
+    const r = JSON.parse(roofsEl.textContent);
+    if (r && r.colors) D.roofs = r;
+  } catch (_) {}
+}
 const $ = (id) => document.getElementById(id);
 const R = rng(1234);
 const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---------------- renderer / scene ----------------
+const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+if (isTouch) document.body.classList.add('touch');
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ antialias: !isTouch, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
 } catch (err) {
   try {
     renderer = new THREE.WebGLRenderer({ antialias: false });
@@ -51,9 +64,18 @@ try {
     throw err;
   }
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+let gpuName = '';
+try {
+  const gl = renderer.getContext();
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  gpuName = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
+} catch (_) {}
+const LOW_GPU = /swiftshader|llvmpipe|software|basic render/i.test(gpuName);
+// qualita': 'low' per il rendering software (test/CI), 'mobile' per il touch, 'high' per il resto
+D.quality = LOW_GPU ? 'low' : (isTouch ? 'mobile' : 'high');
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, D.quality === 'high' ? 1.5 : 1));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.enabled = D.quality !== 'low'; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 $('game').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
@@ -62,17 +84,30 @@ scene.background = SKY.clone(); scene.fog = new THREE.Fog(SKY.clone(), 220, 1500
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.3, 5000);
 const hemi = new THREE.HemisphereLight('#dfeeff', '#6b6a4a', 1.1); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff1d6', 2.0); sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -110; sc.right = 110; sc.top = 110; sc.bottom = -110; sc.near = 10; sc.far = 600; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
+sun.shadow.mapSize.set(D.quality === 'high' ? 2048 : 1024, D.quality === 'high' ? 2048 : 1024); const sc = sun.shadow.camera; sc.left = -110; sc.right = 110; sc.top = 110; sc.bottom = -110; sc.near = 10; sc.far = 600; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
 scene.add(sun, sun.target);
 const sunDir = new THREE.Vector3(-0.55, 0.75, 0.38).normalize();
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
 $('loadmsg').textContent = t('loading.world');
 const LM = prepareLandmarks(D), MU = prepareMunicipio(D), FR = prepareFotorilievi(D);
+// L'Ortofrutta sta al piano terra del palazzo OSM: niente edificio nuovo,
+// niente volumi che invadono la strada, la sagoma resta quella della mappa.
+const ORTO_PREP = prepareOrtofrutta(D);
 const W = buildWorld(D, scene);
 const ADA = buildLandmarks(D, W, scene, LM);
 const MUN = buildMunicipio(D, W, scene, MU);
 const FOTO = buildFotorilievi(D, W, scene, FR);
+const ORTO = buildOrtofrutta(D, W, scene, ORTO_PREP);
+const CHIESA = buildChiesa(D, W, scene);
+const BARS = D.pois.filter(p => (p.a === 'bar' || p.a === 'restaurant' || p.a === 'ice_cream') && Math.hypot(p.x, p.z) < 800).slice(0, 4);
+const MARANGA = buildMaranga(scene, makePerson, R, BARS, W);
+{
+  const label = makeLabel('Il Maranga', { size: 34, scale: 0.02 });
+  label.position.y = 2.5;
+  MARANGA.npc.add(label);
+  MARANGA.label = label;
+}
 for (const pl of W.places) {
   if (ADA && pl.name === 'Panificio Ada') { pl.rx = ADA.giver.x; pl.rz = ADA.giver.z; pl.label.position.set(ADA.labelPos[0], 8.6, ADA.labelPos[1]); }
   if (MUN && /^Municipio/.test(pl.name)) { pl.label.position.y = MUN.top; }
@@ -84,10 +119,10 @@ const vx = (i) => gv[i * 2], vz = (i) => gv[i * 2 + 1];
 const keys = {};
 addEventListener('keydown', (e) => { keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); onKey(e.code); });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
-let camYaw = Math.PI, camPitch = 0.28, lastMouse = -10, camDistIdx = 0;
+let camYaw = Math.PI, camPitch = isTouch ? 0.34 : 0.28, lastMouse = -10, camDistIdx = isTouch ? 1 : 0;
 const canvas = renderer.domElement;
 let dragging = false, lx = 0, ly = 0;
-canvas.addEventListener('mousedown', (e) => { dragging = true; lx = e.clientX; ly = e.clientY; if (started && !document.pointerLockElement) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {} } });
+canvas.addEventListener('mousedown', (e) => { dragging = true; lx = e.clientX; ly = e.clientY; if (started && document.pointerLockElement === canvas) { tryPunch(); } else if (started && !document.pointerLockElement) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {} } });
 addEventListener('mouseup', () => dragging = false);
 addEventListener('mousemove', (e) => {
   let mx = 0, my = 0;
@@ -98,8 +133,6 @@ addEventListener('mousemove', (e) => {
 
 // touch controls
 const touch = { x: 0, y: 0, active: false };
-const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-if (isTouch) document.body.classList.add('touch');
 {
   const stick = $('stick'), knob = $('knob'); let id = null, cx = 0, cy = 0;
   stick.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; id = t.identifier; const r = stick.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; touch.active = true; e.preventDefault(); }, { passive: false });
@@ -112,10 +145,12 @@ if (isTouch) document.body.classList.add('touch');
   addEventListener('touchend', (e) => { for (const t of e.changedTouches) { if (t.identifier === id) { id = null; touch.x = touch.y = 0; touch.active = false; knob.style.transform = ''; } if (t.identifier === camTouch) camTouch = null; } });
   let camTouch = null, ctx0 = 0, cty0 = 0;
   canvas.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; camTouch = t.identifier; ctx0 = t.clientX; cty0 = t.clientY; }, { passive: true });
-  $('btnE').addEventListener('touchstart', (e) => { e.preventDefault(); onKey('KeyE'); });
-  const hold = (el, code) => { el.addEventListener('touchstart', (e) => { e.preventDefault(); keys[code] = true; if (code === 'Space') onKey('Space'); }); el.addEventListener('touchend', (e) => { e.preventDefault(); keys[code] = false; }); };
+  const buzz = () => { try { navigator.vibrate && navigator.vibrate(8); } catch (_) {} };
+  const tap = (id, code) => $(id).addEventListener('touchstart', (e) => { e.preventDefault(); buzz(); onKey(code); });
+  $('btnE').addEventListener('touchstart', (e) => { e.preventDefault(); buzz(); onKey('KeyE'); });
+  const hold = (el, code) => { el.addEventListener('touchstart', (e) => { e.preventDefault(); buzz(); keys[code] = true; if (code === 'Space') onKey('Space'); }); el.addEventListener('touchend', (e) => { e.preventDefault(); keys[code] = false; }); };
   hold($('btnJ'), 'Space'); hold($('btnH'), 'KeyH');
-  $('btnM').addEventListener('touchstart', (e) => { e.preventDefault(); onKey('KeyM'); });
+  tap('btnM', 'KeyM'); tap('btnP', 'KeyK'); tap('btnC', 'KeyC'); tap('btnR', 'KeyQ'); tap('btnX', 'KeyJ');
 }
 
 // ---------------- audio ----------------
@@ -147,12 +182,17 @@ let muted = false;
 
 // ---------------- vehicles ----------------
 const vehicles = [];
-let starterCar = null, starterLabel = null;
-const TYPES = ['utilitaria', 'utilitaria', 'utilitaria', 'berlina', 'berlina', 'compatta', 'furgone', 'apecar', 'trattore', 'sportiva', 'camion', 'autobus', 'vigili'];
+let starterCar = null, starterLabel = null, raceCar = null;
+const TYPES = ['utilitaria', 'utilitaria', 'utilitaria', 'berlina', 'berlina', 'compatta', 'furgone', 'apecar', 'trattore', 'sportiva', 'ferrari', 'porsche', 'camion', 'autobus', 'vigili'];
 // massa indicativa in kg, usata per gli urti
-const MASS = { utilitaria: 950, berlina: 1350, sportiva: 1200, compatta: 1450, furgone: 2300, apecar: 450, trattore: 3200, vigili: 1450, camion: 6500, autobus: 11000 };
+const MASS = { utilitaria: 950, berlina: 1350, sportiva: 1200, ferrari: 1450, porsche: 1400, compatta: 1450, furgone: 2300, apecar: 450, trattore: 3200, vigili: 1450, camion: 6500, autobus: 11000 };
 function spawnVehicle(type, x, z, h) {
-  const color = type === 'vigili' ? '#f4f6f7' : type === 'trattore' ? (R() < 0.5 ? '#2e7d32' : '#c0392b') : type === 'apecar' ? (R() < 0.5 ? '#2e86c1' : '#d4ac0d') : CAR_COLORS[Math.floor(R() * CAR_COLORS.length)];
+  const color = type === 'vigili' ? '#f4f6f7'
+    : type === 'trattore' ? (R() < 0.5 ? '#2e7d32' : '#c0392b')
+    : type === 'apecar' ? (R() < 0.5 ? '#2e86c1' : '#d4ac0d')
+    : type === 'ferrari' ? (R() < 0.72 ? '#d40000' : '#f4d03f')
+    : type === 'porsche' ? ['#f4f6f7', '#111111', '#9a9e9f', '#d4ac0d', '#c0392b'][Math.floor(R() * 5)]
+    : CAR_COLORS[Math.floor(R() * CAR_COLORS.length)];
   const vh = makeVehicle(type, color);
   const car = {
     ...vh, x, z, h, vf: 0, vel: new THREE.Vector2(), steer: 0, ai: null, stun: 0, honkT: 0,
@@ -169,6 +209,26 @@ const fwd = (h) => [Math.sin(h), Math.cos(h)];
 function carCircles(car) {
   const [fx, fz] = fwd(car.h); const r = car.spec.wid / 2 + 0.05, o = Math.max(0, car.spec.len / 2 - r);
   return [[car.x + fx * o, car.z + fz * o, r], [car.x, car.z, r], [car.x - fx * o, car.z - fz * o, r]];
+}
+function spawnRaceCar() {
+  if (raceCar && !raceCar.gone) {
+    // se è rimasta in giro, riportala vicino al giocatore
+    const v = W.nearestDriveVert(P.x, P.z);
+    raceCar.x = vx(v); raceCar.z = vz(v); raceCar.h = P.h; raceCar.vf = 0;
+    raceCar.mesh.position.set(raceCar.x, 0, raceCar.z); raceCar.mesh.rotation.y = raceCar.h;
+    return raceCar;
+  }
+  const [fx, fz] = fwd(P.h);
+  let x = P.x + fx * 7, z = P.z + fz * 7;
+  if (W.insideBuilding(x, z)) { const v = W.nearestDriveVert(P.x, P.z); x = vx(v); z = vz(v); }
+  const car = spawnVehicle('ferrari', x, z, P.h);
+  car.ai = null; car.vf = 0;
+  const pos = { x: car.x, z: car.z }; W.collideCircle(pos, 1.2); car.x = pos.x; car.z = pos.z;
+  car.mesh.position.set(car.x, 0, car.z);
+  const lab = makeLabel('🏎️ ' + t('missions.race.car'), { size: 30, scale: 0.012, bg: 'rgba(20,24,30,.86)', color: '#fff', depthTest: false });
+  lab.position.y = car.spec.height + 1.6; car.mesh.add(lab);
+  raceCar = car;
+  return car;
 }
 
 // road speeds (m/s)
@@ -237,7 +297,7 @@ const townVerts = [];
   for (let i = 0; i < gv.length / 2; i++) if (W.walkAdj[i].length) { W.bldGrid.query(vx(i), vz(i), 30, tmp); if (tmp.length >= 3) townVerts.push(i); }
 }
 function spawnPed(mesh) {
-  const p = { mesh: mesh || makePerson(R), x: 0, z: 0, h: 0, ai: null, side: R() < 0.5 ? 1 : -1, speed: 1.1 + R() * 0.6, dodge: 0, dvx: 0, dvz: 0, down: 0, y: 0, vy: 0, bubbleT: 0 };
+  const p = { mesh: mesh || makePerson(R), x: 0, z: 0, h: 0, ai: null, side: R() < 0.5 ? 1 : -1, speed: 1.1 + R() * 0.6, dodge: 0, dvx: 0, dvz: 0, down: 0, y: 0, vy: 0, bubbleT: 0, drunk: R() < 0.14, seed: R() * 10 };
   scene.add(p.mesh); peds.push(p); return p;
 }
 let townGrid = null;
@@ -264,6 +324,74 @@ const SHOUTS_DODGE = L.text.peds.dodge;
 const SHOUTS_HIT = L.text.peds.hit;
 const SHOUTS_CAR = L.text.peds.car;
 const SHOUTS_HONK = L.text.peds.honk;
+const SHOUTS_DRUNK = L.text.peds.drunk || [];
+const SHOUTS_FIGHT = L.text.peds.fight || SHOUTS_HIT;
+
+// ---------------- pugni ----------------
+let punchT = 0, punchCd = 0;
+function punchPose(u, t, dur = 0.3) {
+  // il braccio destro parte indietro e va avanti, il busto accompagna il colpo
+  const pr = 1 - t / dur;
+  const swing = Math.sin(Math.min(1, pr * 1.25) * Math.PI);
+  u.armR.rotation.x = -1.95 * swing;
+  u.armR.rotation.z = -0.22 * swing;
+  if (u.elbowR) u.elbowR.rotation.x = -0.12 - 0.25 * (1 - swing);
+  u.torso.rotation.y = -0.32 * swing;
+  u.torso.rotation.x = 0.10 * swing;
+  if (u.head) u.head.rotation.x = 0.12 * swing;
+}
+function hitPed(p, fx, fz) {
+  p.wound = (p.wound || 0) + 1;
+  p.lastHit = now;
+  const dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz) || 1;
+  const nx = dx / d, nz = dz / d;
+  // spinta indietro + un po' di lato, come un cazzotto vero
+  p.dvx = nx * 2.4 + fx * 1.4; p.dvz = nz * 2.4 + fz * 1.4;
+  p.dodge = 0.26; p.fleeT = 0; p.hitT = 0.22;
+  beep(115 + R() * 40, 0.08, 'square', 0.10);
+  shake = Math.max(shake, 0.10);
+  if (p.wound >= 3) {
+    // terzo cazzotto: a terra, e arriva la Polizia Locale
+    p.wound = 0; p.down = 2.6; p.vy = 2.4; p.dvx *= 1.5; p.dvz *= 1.5; p.fightT = 0;
+    say(p, SHOUTS_HIT[Math.floor(R() * SHOUTS_HIT.length)], 2.2);
+    setWanted(1);
+    addMoney(25);
+    toast(t('fx.knockout', { reward: 25 }), 1400);
+    // chi vede la scena scappa
+    for (const q of peds) if (q !== p && !q.down && Math.hypot(q.x - p.x, q.z - p.z) < 14) q.fleeT = Math.max(q.fleeT || 0, 3 + R() * 2);
+  } else {
+    if (R() < 0.65) say(p, SHOUTS_HIT[Math.floor(R() * SHOUTS_HIT.length)], 1.6);
+    p.fightT = R() < 0.45 ? 5 + R() * 3 : Math.max(0, p.fightT || 0);
+  }
+}
+function tryPunch() {
+  if (!started || P.car || P.y > 0.3 || bigMap || garageOpen || phoneOpen || marangaOpen) return;
+  if (punchCd > 0.001) return;
+  punchCd = 0.40; punchT = 0.30;
+  const fx = Math.sin(P.h), fz = Math.cos(P.h);
+  let best = null, bestScore = 1e9;
+  for (const p of peds) {
+    if (p.down > 0 || p.inCar) continue;
+    const dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz);
+    if (d > 2.5) continue;
+    const dot = d > 1e-3 ? (dx * fx + dz * fz) / d : 1;
+    if (dot < 0.1) continue;
+    const score = d - dot * 0.6;
+    if (score < bestScore) { bestScore = score; best = p; }
+  }
+  if (best) { hitPed(best, fx, fz); return; }
+  // Fumbo e il Maranga non cadono, ma si offendono.
+  for (const t of [fumboNpc && { mesh: fumboNpc }, MARANGA && MARANGA.talker]) {
+    if (!t || !t.mesh.visible) continue;
+    const dx = t.mesh.position.x - P.x, dz = t.mesh.position.z - P.z, d = Math.hypot(dx, dz);
+    if (d < 2.4 && (dx * fx + dz * fz) / (d || 1) > 0.1) {
+      say(t, SHOUTS_HIT[Math.floor(R() * SHOUTS_HIT.length)], 2.2);
+      beep(120, 0.09, 'square', 0.08);
+      return;
+    }
+  }
+  beep(520, 0.035, 'sine', 0.012); // colpo a vuoto
+}
 
 // ---------------- player ----------------
 // Moglia Online: si sceglie l'"omino" prima di entrare in paese.
@@ -272,14 +400,171 @@ const CHARACTERS = [
   { id: 'ada', name: 'Ada', tag: t('characters.ada.tag'), desc: t('characters.ada.desc'), shirt: '#c0392b', pants: '#5d6d7e', hair: '#2b1d14', skin: '#f1c7a5', longHair: true, speed: 1.0, maxHp: 140 },
   { id: 'gigi', name: 'Gigi', tag: t('characters.gigi.tag'), desc: t('characters.gigi.desc'), shirt: '#d35400', pants: '#1b2631', hair: '#a87a43', skin: '#e0ac85', speed: 1.0, maxHp: 110, discount: 0.8 },
   { id: 'sara', name: 'Sara', tag: t('characters.sara.tag'), desc: t('characters.sara.desc'), shirt: '#34495e', pants: '#212f3c', hair: '#5a3b22', skin: '#f5d2b8', longHair: true, speed: 1.05, maxHp: 110, bonus: 200 },
+  { id: 'fumbo', name: 'Fumbo', tag: t('characters.fumbo.tag'), desc: t('characters.fumbo.desc'), shirt: '#c9962e', pants: '#6f8fb0', hair: '#3a2a1c', skin: '#d8a67e', coat: true, coatColor: '#5a4634', bald: true, turtleneck: '#c9962e', beanie: '#c9962e', fanny: '#6a4a2f', smoke: true, speed: 0.95, maxHp: 125 },
 ];
 let charIdx = 0, player;
 function spawnPlayerMesh() {
   if (player) scene.remove(player);
   const c = CHARACTERS[charIdx];
-  player = makePerson(R, { shirt: c.shirt, pants: c.pants, hair: c.hair, skin: c.skin, longHair: !!c.longHair, coat: false, skirt: false, scale: 1.0 });
+  player = makePerson(R, {
+    shirt: c.shirt, pants: c.pants, hair: c.hair, skin: c.skin, longHair: !!c.longHair,
+    coat: !!c.coat, coatColor: c.coatColor, bald: !!c.bald,
+    turtleneck: c.turtleneck, beanie: c.beanie, fanny: c.fanny, cigarette: !!c.smoke,
+    skirt: false, scale: 1.0,
+  });
   scene.add(player);
   player.position.set(P.x, 0, P.z);
+  resetSmoke(!!c.smoke);
+}
+
+// Fumo della sigaretta di Fumbo: poche cornici leggere, spente per gli altri personaggi.
+let smokeTex = null, playerPuffs = [], npcPuffs = [], fumboNpc = null, fumboTalker = null, fumboTalkT = 0;
+function makeSmokePuffs(n) {
+  if (!smokeTex) smokeTex = canvasTex(64, 64, (c, w, h) => {
+    const g = c.createRadialGradient(32, 32, 2, 32, 32, 30);
+    g.addColorStop(0, 'rgba(225,225,225,0.65)'); g.addColorStop(1, 'rgba(225,225,225,0)');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+  }, false);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, opacity: 0, depthWrite: false }));
+    s.scale.setScalar(0.1); scene.add(s);
+    out.push({ s, t: i / n, seed: R() * 6 });
+  }
+  return out;
+}
+function clearPuffs(puffs) { for (const p of puffs) scene.remove(p.s); }
+function resetSmoke(on) {
+  clearPuffs(playerPuffs);
+  playerPuffs = on ? makeSmokePuffs(10) : [];
+}
+const smokeTip = new THREE.Vector3();
+function updatePuffs(puffs, obj, dt) {
+  if (!puffs.length) return;
+  const on = obj && obj.visible && obj.userData.cigTip;
+  for (const p of puffs) p.s.visible = !!on;
+  if (!on) return;
+  obj.userData.cigTip.getWorldPosition(smokeTip);
+  for (const p of puffs) {
+    p.t += dt * 0.5; if (p.t > 1) p.t -= 1;
+    const a = p.seed + p.t * 4;
+    p.s.position.set(smokeTip.x + Math.sin(a) * 0.10 * p.t, smokeTip.y + p.t * 0.55, smokeTip.z + Math.cos(a) * 0.10 * p.t);
+    p.s.material.opacity = Math.sin(p.t * Math.PI) * 0.32;
+    p.s.scale.setScalar(0.10 + p.t * 0.25);
+  }
+}
+function updateFumboPatrol(dt) {
+  if (!fumboNpc) return;
+  if (!ORTO) { animatePerson(fumboNpc, 0, dt); return; }
+  const path = ORTO.npcPath;
+  const st = fumboNpc.userData.patrol || (fumboNpc.userData.patrol = { i: 0, wait: path[0].wait || 0 });
+  const wp = path[st.i];
+  if (st.wait > 0) { st.wait -= dt; animatePerson(fumboNpc, 0, dt); return; }
+  if (wp.teleport) {
+    // attraversa la porta: dentro/fuori dal negozio
+    fumboNpc.position.set(wp.x, 0, wp.z);
+    st.i = (st.i + 1) % path.length; st.wait = path[st.i].wait || 0;
+    animatePerson(fumboNpc, 0, dt); return;
+  }
+  const dx = wp.x - fumboNpc.position.x, dz = wp.z - fumboNpc.position.z, d = Math.hypot(dx, dz);
+  if (d < 0.15) {
+    st.i = (st.i + 1) % path.length; st.wait = path[st.i].wait || 0;
+    animatePerson(fumboNpc, 0, dt); return;
+  }
+  const sp = 1.15, step = Math.min(d, sp * dt);
+  const px = fumboNpc.position.x, pz = fumboNpc.position.z;
+  fumboNpc.position.x += dx / d * step;
+  fumboNpc.position.z += dz / d * step;
+  // sicurezza: Fumbo non entra mai nel palazzo. Se un angolo lo blocca,
+  // dopo un po' salta al punto successivo invece di restare fermo.
+  if (W.insideBuilding(fumboNpc.position.x, fumboNpc.position.z)) {
+    fumboNpc.position.x = px; fumboNpc.position.z = pz;
+    st.stuck = (st.stuck || 0) + dt;
+    if (st.stuck > 1.5) { st.stuck = 0; st.i = (st.i + 1) % path.length; st.wait = 0.4; }
+  } else st.stuck = 0;
+  fumboNpc.rotation.y = Math.atan2(dx, dz);
+  animatePerson(fumboNpc, sp, dt);
+}
+function updateSmoke(dt) {
+  updatePuffs(playerPuffs, player, dt);
+  if (!fumboNpc) return;
+  // Fumbo da solo, davanti all'Ortofrutta Bergamini, finché non lo scegli tu.
+  const playerIsFumbo = CHARACTERS[charIdx].id === 'fumbo';
+  fumboNpc.visible = !playerIsFumbo;
+  if (fumboNpc.visible) {
+    fumboTalkT -= dt;
+    if (fumboTalkT <= 0 && fumboTalker && fumboNpc.position.z < 194) {
+      const dTalk = Math.hypot(fumboNpc.position.x - P.x, fumboNpc.position.z - P.z);
+      if (dTalk < 6) { say(fumboTalker, t('fumbo.near'), 2.6); fumboTalkT = 14; }
+    }
+    updateFumboPatrol(dt); updatePuffs(npcPuffs, fumboNpc, dt);
+  }
+  else updatePuffs(npcPuffs, null, dt);
+}
+
+// ---------------- il Maranga ----------------
+let marangaOpen = false, marangaCool = 0;
+function openMaranga() {
+  marangaOpen = true;
+  const el = $('marangaDlg'); if (el) el.style.display = 'block';
+  const tx = $('marangaText'); if (tx) tx.textContent = t('maranga.ask');
+  if (document.exitPointerLock) document.exitPointerLock();
+}
+function closeMaranga(replyKey) {
+  marangaOpen = false;
+  const el = $('marangaDlg'); if (el) el.style.display = 'none';
+  marangaCool = replyKey ? 40 : 8;
+  if (MARANGA && replyKey) say(MARANGA.talker, t(replyKey), 3);
+}
+function limpMaranga(npc) {
+  const u = npc.userData, t = now * 3.6;
+  npc.rotation.z = 0.07 + Math.sin(t) * 0.05;
+  npc.position.y = Math.max(0, Math.sin(t)) * 0.035;
+  if (u.legR) u.legR.rotation.x *= 0.25;
+  if (u.kneeR) u.kneeR.rotation.x = 0.18 + Math.max(0, Math.sin(t)) * 0.15;
+}
+function updateMaranga(dt) {
+  if (!MARANGA) return;
+  marangaCool = Math.max(0, marangaCool - dt);
+  const npc = MARANGA.npc;
+  const dP = Math.hypot(npc.position.x - P.x, npc.position.z - P.z);
+  if (MARANGA.label) MARANGA.label.visible = dP > 7 && !marangaOpen;
+  if (marangaOpen) { if (dP > 10) closeMaranga(null); return; }
+  const st = MARANGA.state, path = MARANGA.path, wp = path[st.i];
+  if (st.wait > 0) { st.wait -= dt; animatePerson(npc, 0, dt); limpMaranga(npc); }
+  else {
+    const dx = wp.x - npc.position.x, dz = wp.z - npc.position.z, d = Math.hypot(dx, dz);
+    if (d < 0.2) { st.i = (st.i + 1) % path.length; st.wait = 5; animatePerson(npc, 0, dt); limpMaranga(npc); }
+    else {
+      const step = Math.min(d, MARANGA.speed * dt);
+      npc.position.x += dx / d * step; npc.position.z += dz / d * step;
+      npc.rotation.y = Math.atan2(dx, dz);
+      animatePerson(npc, MARANGA.speed, dt);
+      limpMaranga(npc);
+    }
+  }
+  if ((!P.car || P.car.speed < 1) && marangaCool <= 0 && dP < 6) {
+    npc.rotation.y = Math.atan2(P.x - npc.position.x, P.z - npc.position.z);
+    openMaranga();
+  }
+}
+function spawnFumboNpc() {
+  const c = CHARACTERS.find(x => x.id === 'fumbo');
+  if (!c) return;
+  fumboNpc = makePerson(R, {
+    shirt: c.shirt, pants: c.pants, hair: c.hair, skin: c.skin,
+    coat: true, coatColor: c.coatColor, bald: true,
+    turtleneck: c.turtleneck, beanie: c.beanie, fanny: c.fanny, cigarette: true,
+    skirt: false, scale: 1.0,
+  });
+  // davanti all'Ortofrutta Bergamini, Via XX Settembre 16
+  const start = ORTO ? ORTO.npcPath[0] : { x: -8, z: 186 };
+  fumboNpc.position.set(start.x, 0, start.z);
+  fumboNpc.rotation.y = 0;
+  fumboNpc.userData.patrol = { i: 0, wait: start.wait || 0 };
+  scene.add(fumboNpc);
+  fumboTalker = { mesh: fumboNpc };
+  npcPuffs = makeSmokePuffs(10);
 }
 function selectCharacter(i) {
   charIdx = clamp(i, 0, CHARACTERS.length - 1);
@@ -287,7 +572,13 @@ function selectCharacter(i) {
   for (const el of document.querySelectorAll('.char')) el.classList.toggle('sel', +el.dataset.i === charIdx);
   beep(700, 0.08, 'sine', 0.04);
 }
-const P = { x: 0, z: 0, y: 0, vy: 0, h: 0, car: null, speed: 0 };
+const P = { x: 0, z: 0, y: 0, vy: 0, h: 0, car: null, speed: 0, vx: 0, vz: 0 };
+let drunkT = 0;
+function drinkCampari(name) {
+  drunkT = 7;
+  toast(t('missions.bar.drink', { name: name || 'bar' }), 2600);
+  beep(520, 0.12, 'sine', 0.08); beep(660, 0.16, 'sine', 0.06);
+}
 // spawn in Piazza Matteotti, next to the Municipio
 let spawnPlace = W.places.find(p => /Municipio/.test(p.name)) || { rx: 0, rz: 0 };
 {
@@ -300,6 +591,7 @@ function unstick(pos, r) { for (let k = 0; k < 4; k++) W.collideCircle(pos, r); 
 if (MUN) { P.x = MUN.front[0]; P.z = MUN.front[1]; P.h = MUN.faceYaw; }
 unstick(P, 0.4);
 spawnPlayerMesh();
+spawnFumboNpc();
 
 // world population
 function populate() {
@@ -339,6 +631,8 @@ function populate() {
     car.mesh.add(starterLabel);
   }
   for (let i = 0; i < 38; i++) { const c = spawnVehicle(TYPES[Math.floor(R() * TYPES.length)], 0, 0, 0); placeTraffic(c, 25, 420); }
+  // qualche supercar in più, così prima o poi passa di sicuro
+  for (const t of ['ferrari', 'porsche', 'ferrari', 'porsche']) { const c = spawnVehicle(t, 0, 0, 0); if (!placeTraffic(c, 55, 260)) placeTraffic(c, 25, 500); }
   for (let i = 0; i < 55; i++) { const p = spawnPed(); placePed(p, 8, 260); }
 }
 populate();
@@ -367,6 +661,8 @@ function addGiver(id, title, color, x, z, desc) {
   addGiver('taxi', '🚕 ' + t('missions.taxi.title'), '#2ecc71', tx, tz, t('intro.missions.taxi'));
   const lib = D.roads.find(r => r.n === 'Piazza della Libertà');
   addGiver('giro', '🏁 ' + t('missions.giro.title'), '#e74c3c', lib ? lib.p[0] : P.x - 30, lib ? lib.p[1] : P.z, t('intro.missions.giro'));
+  const alice = placeByName(/Alice/);
+  if (alice) addGiver('bar', '🍺 ' + t('missions.bar.title'), '#f1c40f', alice.rx, alice.rz, t('phone.contacts.bar'));
 }
 let mission = null; let money = 0; try { money = +localStorage.getItem('moglia_money') || 0; } catch (_) {}
 const targetBeacon = makeBeacon('#3fa9ff', 60, 3.2); targetBeacon.visible = false;
@@ -401,12 +697,46 @@ function startMission(g) {
     let dist = 0, px = P.x, pz = P.z; for (const s of seq) { dist += Math.hypot(s.rx - px, s.rz - pz); px = s.rx; pz = s.rz; }
     mission = { id: 'giro', title: t('missions.giro.title'), needCar: false, steps: seq.map((s, i) => ({ x: s.rx, z: s.rz, text: t('missions.giro.step', { n: i + 1, total: seq.length, name: s.name }) })), time: Math.round(dist / 13 + 30), reward: Math.round(100 + dist / 6) };
     toast(t('missions.giro.start'));
+  } else if (g.id === 'race') {
+    // sfida con una Ferrari: la macchina compare davanti al giocatore
+    if (!P.car) spawnRaceCar();
+    // 3 tappe abbastanza lontane: un giro vero, non un quartiere
+    let ranked = DESTS.map(p => ({ p, d: Math.hypot(p.rx - P.x, p.rz - P.z) }))
+      .filter(x => x.d > 250 && x.d < 1400).sort((a, b) => a.d - b.d).slice(0, 10).map(x => x.p);
+    if (ranked.length < 3) ranked = DESTS.map(p => ({ p, d: Math.hypot(p.rx - P.x, p.rz - P.z) }))
+      .filter(x => x.d > 120).sort((a, b) => a.d - b.d).slice(0, 8).map(x => x.p);
+    const pool = ranked.length >= 2 ? ranked.slice() : DESTS.slice();
+    const seq = [];
+    while (seq.length < Math.min(3, pool.length)) seq.push(pool.splice(Math.floor(R() * pool.length), 1)[0]);
+    if (!seq.length) return;
+    let dist = 0, px = P.x, pz = P.z;
+    for (const s of seq) { dist += Math.hypot(s.rx - px, s.rz - pz); px = s.rx; pz = s.rz; }
+    mission = {
+      id: 'race', title: t('missions.race.title'), needCar: true,
+      steps: seq.map((s, i) => ({ x: s.rx, z: s.rz, text: t('missions.race.step', { n: i + 1, total: seq.length, name: s.name }) })),
+      time: Math.round(dist / 17 + 50), reward: 650,
+    };
+    startGaspoRace(seq);
+    toast(t('missions.race.start'));
+  } else if (g.id === 'bar') {
+    const bars = D.pois.filter(p => (p.a === 'bar' || p.a === 'restaurant' || p.a === 'ice_cream') && Math.hypot(p.x, p.z) < 800).slice(0, 3);
+    if (!bars.length) return;
+    const seq = bars.map(p => { const v = W.nearestDriveVert(p.x, p.z); return { name: p.n || 'Bar', rx: vx(v), rz: vz(v) }; });
+    let dist = 0, px = P.x, pz = P.z;
+    for (const s of seq) { dist += Math.hypot(s.rx - px, s.rz - pz); px = s.rx; pz = s.rz; }
+    mission = {
+      id: 'bar', title: t('missions.bar.title'), needCar: false,
+      steps: seq.map((s, i) => ({ x: s.rx, z: s.rz, name: s.name, text: t('missions.bar.step', { n: i + 1, total: seq.length, name: s.name }) })),
+      time: Math.round(dist / 12 + 40), reward: 180,
+    };
+    toast(t('missions.bar.start'));
   }
   mission.step = 0; mission.left = mission.time; mission.giver = g;
   givers.forEach(gg => gg.beacon.visible = false);
   beep(660, 0.15); beep(880, 0.2);
 }
 function endMission(ok, msg) {
+  if (mission && mission.id === 'race') endGaspoRace();
   if (ok) { addMoney(mission.reward); stats.missions++; beep(784, 0.15); setTimeout(() => beep(1046, 0.3), 140); }
   else beep(200, 0.5, 'sawtooth');
   toast(msg, 3500);
@@ -418,6 +748,8 @@ function updateMission(dt) {
   if (!mission) {
     for (const g of givers) {
       const d = Math.hypot(g.x - P.x, g.z - P.z);
+      // la sfida di Gaspo si accetta con E, non parte da sola
+      if (g.id === 'race') continue;
       if (d < 3.5 && !g.cool) { startMission(g); g.cool = true; }
       if (d > 8) g.cool = false;
     }
@@ -438,6 +770,9 @@ function updateMission(dt) {
   }
   if (d < (P.car ? 7 : 4)) {
     if (mission.id === 'taxi' && P.car && P.car.speed > 2) { hint(t('missions.taxi.stopDrop')); return; }
+    if (mission.id === 'race' && !P.car) { hint(t('missions.race.needCar')); return; }
+    // al giro dei bar si beve un Campari Soda a ogni tappa
+    if (mission.id === 'bar' && !st.drank) { st.drank = true; drinkCampari(st.name); }
     mission.step++;
     beep(880, 0.12);
     if (mission.step >= mission.steps.length) {
@@ -488,7 +823,7 @@ function ko() {
   if (P.car) { P.car.vf = 0; P.car.vel.set(0, 0); P.car = null; player.visible = true; }
   hp = maxHp; armor = 0;
   const f = MUN ? MUN.front : [P.x, P.z];
-  P.x = f[0]; P.z = f[1]; P.y = 0; P.vy = 0; unstick(P, 0.4);
+  P.x = f[0]; P.z = f[1]; P.y = 0; P.vy = 0; P.vx = P.vz = 0; unstick(P, 0.4);
   clearWanted(true);
   flash('rgba(0,0,0,.85)', t('health.ko', { loss }));
   beep(160, 0.6, 'sawtooth', 0.15);
@@ -606,7 +941,7 @@ function getBusted() {
   if (P.car) { P.car.vf = 0; P.car.vel.set(0, 0); P.car = null; player.visible = true; }
   clearWanted(true);
   const f = MUN ? MUN.front : [P.x, P.z];
-  P.x = f[0]; P.z = f[1]; P.y = 0; P.vy = 0; unstick(P, 0.4);
+  P.x = f[0]; P.z = f[1]; P.y = 0; P.vy = 0; P.vx = P.vz = 0; unstick(P, 0.4);
   flash('rgba(0,0,0,.82)', t('wanted.busted', { fine }));
   beep(180, 0.5, 'sawtooth', 0.15);
   try { localStorage.setItem('moglia_money', money); } catch (_) {}
@@ -733,6 +1068,15 @@ function renderLightPick() {
   const el = $('lightpick'); if (!el) return;
   el.innerHTML = LIGHT_MODES.map(m => '<button data-m="' + m + '" class="' + (m === lightMode ? 'sel' : '') + '">' + LIGHT_NAMES[m] + '</button>').join('');
   el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => setLightMode(b.dataset.m, true)));
+}
+function renderLangPick() {
+  const el = $('langpick'); if (!el) return;
+  const opts = [['it', 'Italiano'], ['mogliese', 'Dialeto']];
+  el.innerHTML = opts.map(([v, n]) => '<button data-l="' + v + '" class="' + (v === LANG ? 'sel' : '') + '">' + n + '</button>').join('');
+  el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    try { localStorage.setItem('moglia_lang', b.dataset.l); } catch (_) {}
+    location.reload();
+  }));
 }
 function weatherText() {
   if (weatherState === 'loading' && !weather) return t('light.loading');
@@ -877,6 +1221,156 @@ const garage = (() => {
   const pad = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.5, 0.08, 24), new THREE.MeshBasicMaterial({ color: '#2ec4b6', transparent: true, opacity: 0.18, depthWrite: false }));
   pad.position.set(garage.x, 0.11, garage.z); scene.add(pad);
 }
+// ---------------- Gaspo: birra in mano e sfide in macchina ----------------
+let gaspoNpc = null, gaspoGiver = null, gaspoState = null, gaspoRace = null, gaspoCool = 0, gaspoTalk = 0, gaspoNear = false;
+function buildGaspo() {
+  const npc = makePerson(R, {
+    shirt: '#f2f2f0', pants: '#17181a', hair: '#2b1d14', skin: '#e8b98f',
+    coat: false, beanie: '#141414', sunglasses: true, shoes: '#f4f4f0', skirt: false, scale: 1.02,
+  });
+  // birra sempre in mano: bottiglia attaccata alla mano destra
+  const hand = npc.userData.elbowR;
+  const beer = new THREE.Group();
+  const glassB = new THREE.MeshPhongMaterial({ color: '#5a3a1e', shininess: 90 });
+  const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.17, 8), glassB); b1.position.y = -0.05; beer.add(b1);
+  const b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.032, 0.07, 8), glassB); b2.position.y = 0.07; beer.add(b2);
+  const lab = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.043, 0.055, 8), new THREE.MeshBasicMaterial({ color: '#f4f4f4' })); lab.position.y = -0.045; beer.add(lab);
+  beer.position.set(0.02, -0.33, 0.07); beer.rotation.z = 0.12;
+  hand.add(beer);
+  npc.userData.gaspoBeer = beer;
+
+  const v = W.nearestDriveVert(garage.x, garage.z);
+  if (v < 0) return;
+  const e = W.adj[v] && W.adj[v][0];
+  const v2 = e ? e.to : v;
+  const e2 = e ? (W.adj[v2].find(x => x.to !== v) || e) : null;
+  const path = [
+    { x: vx(v), z: vz(v), wait: 4 },
+    { x: vx(v2), z: vz(v2), wait: 3 },
+    { x: e2 ? vx(e2.to) : vx(v), z: e2 ? vz(e2.to) : vz(v), wait: 3 },
+  ];
+  npc.position.set(path[0].x, 0, path[0].z);
+  npc.rotation.y = Math.atan2(path[1].x - path[0].x, path[1].z - path[0].z);
+  scene.add(npc);
+  gaspoNpc = npc;
+  gaspoState = { path, i: 0, wait: 2 };
+  addGiver('race', '🍺 Gaspo · ' + t('missions.race.title'), '#ff6b00', npc.position.x, npc.position.z, t('intro.missions.race'));
+  gaspoGiver = givers[givers.length - 1];
+}
+function updateGaspo(dt) {
+  if (!gaspoNpc) return;
+  gaspoCool = Math.max(0, gaspoCool - dt);
+  gaspoNear = false;
+  if (gaspoRace) { gaspoNpc.visible = false; return; }
+  gaspoNpc.visible = true;
+  const st = gaspoState, wp = st.path[st.i];
+  const dx = wp.x - gaspoNpc.position.x, dz = wp.z - gaspoNpc.position.z, d = Math.hypot(dx, dz);
+  let sp = 0;
+  if (st.wait > 0) st.wait -= dt;
+  else if (d < 0.18) { st.i = (st.i + 1) % st.path.length; st.wait = st.path[st.i].wait || 0; }
+  else {
+    sp = 1.1; const step = Math.min(d, sp * dt);
+    const px = gaspoNpc.position.x, pz = gaspoNpc.position.z;
+    gaspoNpc.position.x += dx / d * step; gaspoNpc.position.z += dz / d * step;
+    if (W.insideBuilding(gaspoNpc.position.x, gaspoNpc.position.z)) { gaspoNpc.position.x = px; gaspoNpc.position.z = pz; }
+    gaspoNpc.rotation.y = Math.atan2(dx, dz);
+  }
+  animatePerson(gaspoNpc, sp, dt);
+  // braccio piegato con la birra, sempre
+  const u = gaspoNpc.userData;
+  u.armR.rotation.x = -0.62; u.armR.rotation.z = -0.08; u.elbowR.rotation.x = -1.05;
+  if (gaspoGiver) {
+    gaspoGiver.x = gaspoNpc.position.x; gaspoGiver.z = gaspoNpc.position.z;
+    gaspoGiver.beacon.position.set(gaspoNpc.position.x, 0, gaspoNpc.position.z);
+  }
+  gaspoTalk -= dt;
+  const dP = Math.hypot(gaspoNpc.position.x - P.x, gaspoNpc.position.z - P.z);
+  gaspoNear = !mission && !P.car && gaspoCool <= 0 && dP < 5;
+  if (gaspoNear) hint(t('missions.race.pressE'));
+  if (dP < 14 && gaspoTalk <= 0 && !mission) { say({ mesh: gaspoNpc }, t('missions.race.challenge'), 2.8); gaspoTalk = 16; }
+}
+function driveRoute(from, to) {
+  if (from < 0 || to < 0) return [];
+  if (from === to) return [from];
+  const prev = new Int32Array(W.adj.length).fill(-1);
+  const q = [from]; prev[from] = from;
+  for (let i = 0; i < q.length; i++) {
+    const v = q[i]; if (v === to) break;
+    for (const e of W.adj[v]) if (prev[e.to] === -1) { prev[e.to] = v; q.push(e.to); }
+  }
+  if (prev[to] === -1) return [to];
+  const path = [];
+  for (let v = to; v !== from; v = prev[v]) path.push(v);
+  path.push(from); path.reverse(); return path;
+}
+function startGaspoRace(seq) {
+  if (!gaspoNpc) return;
+  let startV = W.nearestDriveVert(gaspoNpc.position.x, gaspoNpc.position.z);
+  // se la sfida parte dal telefono, Gaspo si presenta al via
+  if (Math.hypot(vx(startV) - P.x, vz(startV) - P.z) > 40) {
+    startV = W.nearestDriveVert(P.x, P.z);
+    gaspoNpc.position.set(vx(startV), 0, vz(startV));
+  }
+  let fromV = startV;
+  const legs = [];
+  for (const s of seq) {
+    const toV = W.nearestDriveVert(s.rx, s.rz);
+    const path = driveRoute(fromV, toV);
+    legs.push(path.length > 1 ? path : [fromV, toV]);
+    fromV = toV;
+  }
+  const car = spawnVehicle('porsche', vx(startV), vz(startV), 0);
+  for (const m of car.mesh.userData.bodyMats || []) m.color.set('#14171a');
+  car.origColors = (car.mesh.userData.bodyMats || []).map(m => m.color.getHex());
+  car.ai = null; car.vf = 0; car.gaspoRival = true;
+  const first = legs[0] && legs[0][1];
+  car.h = first != null ? Math.atan2(vx(first) - car.x, vz(first) - car.z) : P.h;
+  car.mesh.position.set(car.x, 0, car.z); car.mesh.rotation.y = car.h;
+  const lab = makeLabel('🍺 Gaspo', { size: 28, scale: 0.011, bg: 'rgba(20,24,30,.86)', color: '#fff', depthTest: false });
+  lab.position.y = car.spec.height + 1.5; car.mesh.add(lab);
+  gaspoRace = { car, legs, leg: 0, node: 0, step: 0, stuck: 0, lastD: 1e9 };
+  gaspoNpc.visible = false;
+}
+function gaspoWin() {
+  if (mission && mission.id === 'race') endMission(false, t('missions.race.gaspoWins'));
+}
+function updateGaspoCar(dt) {
+  const g = gaspoRace; if (!g || !g.car || g.car.gone) return;
+  const car = g.car, path = g.legs[g.leg];
+  if (!path) return;
+  if (g.node >= path.length - 1) {
+    g.step++;
+    if (g.step >= g.legs.length) { gaspoWin(); return; }
+    g.leg++; g.node = 0; g.stuck = 0; g.lastD = 1e9; return;
+  }
+  const tv = path[g.node + 1], tx = vx(tv), tz = vz(tv);
+  const dx = tx - car.x, dz = tz - car.z, d = Math.hypot(dx, dz);
+  if (d < 5) { g.node++; return; }
+  const want = Math.atan2(dx, dz), dh = wrap(want - car.h);
+  const rate = 1.6 + car.vf / 7;
+  car.h += clamp(dh, -rate * dt, rate * dt);
+  // Gaspo va forte, ma in curva frena: difficile ma non impossibile
+  let target = 28;
+  if (Math.abs(dh) > 0.45) target = 15;
+  if (Math.abs(dh) > 1.0) target = 9;
+  if (d < 30) target = Math.min(target, 9 + d * 0.6);
+  car.vf += clamp(target - car.vf, -28 * dt, 12 * dt);
+  car.speed = Math.abs(car.vf);
+  advanceCarKinematic(car, dt);
+  // se si incastra, salta al vertice successivo
+  if (d > g.lastD - 0.05) g.stuck += dt; else g.stuck = 0;
+  g.lastD = d;
+  if (g.stuck > 3) { car.x = tx; car.z = tz; g.node++; g.stuck = 0; }
+}
+function endGaspoRace() {
+  // finita la gara la Porsche resta lì e si può prendere
+  if (gaspoRace && gaspoRace.car) gaspoRace.car.gaspoRival = false;
+  gaspoRace = null;
+  if (gaspoNpc) gaspoNpc.visible = true;
+  gaspoCool = 25;
+}
+buildGaspo();
+
 let garageOpen = false;
 function nearGarage() { return !!P.car && Math.hypot(P.car.x - garage.x, P.car.z - garage.z) < 8; }
 function openGarage() {
@@ -1221,7 +1715,7 @@ function wreckCar(car) {
   if (car.cop) { const ci = cops.indexOf(car); if (ci >= 0) cops.splice(ci, 1); car.cop = false; }
   if (car === P.car) {
     const [fx, fz] = fwd(car.h);
-    P.x = car.x + fz * 1.9; P.z = car.z - fx * 1.9; P.y = 0; P.vy = 0;
+    P.x = car.x + fz * 1.9; P.z = car.z - fx * 1.9; P.y = 0; P.vy = 0; P.vx = P.vz = 0;
     P.car = null; player.visible = true;
     damagePlayer(35);
   } else if (hadDriver) {
@@ -1272,8 +1766,11 @@ function toast(t, ms = 2800) { const el = $('toast'); el.textContent = t; el.cla
 function hint(t) { const el = $('hint'); el.textContent = t; el.style.opacity = 1; hintT = 0.3; }
 
 // ---------------- minimap ----------------
-const MAP_PAD = 350, MS = 1.0;
 const [ex0, ez0, ex1, ez1] = D.ext;
+const MAP_PAD = 350;
+// Il canvas della mappa resta sotto i 4096 px: con il comune intero a 1 px/m
+// sarebbe largo oltre 10.000 px e occuperebbe centinaia di MB.
+const MS = Math.min(1, 4096 / Math.max(ex1 - ex0 + MAP_PAD * 2, ez1 - ez0 + MAP_PAD * 2));
 const mapW = Math.ceil((ex1 - ex0 + MAP_PAD * 2) * MS), mapH = Math.ceil((ez1 - ez0 + MAP_PAD * 2) * MS);
 const mapCanvas = document.createElement('canvas'); mapCanvas.width = mapW; mapCanvas.height = mapH;
 const mx0 = ex0 - MAP_PAD, mz0 = ez0 - MAP_PAD;
@@ -1377,11 +1874,16 @@ big.addEventListener('wheel', (e) => { bigZoom = clamp(bigZoom * (e.deltaY < 0 ?
 let foggy = false, started = false;
 function onKey(code) {
   if (!started) return;
+  if (marangaOpen) { if (code === 'Escape') closeMaranga(null); return; }
   if (garageOpen || phoneOpen) {
     if (code === 'Escape' || code === 'KeyK' || code === 'KeyE' || code === 'Enter') { closeGarage(); closePhone(); }
     return;
   }
-  if (code === 'KeyE' || code === 'KeyF' || code === 'Enter') { if (P.car && nearGarage()) openGarage(); else toggleCar(); }
+  if (code === 'KeyE' || code === 'KeyF' || code === 'Enter') {
+    if (gaspoNear && gaspoGiver && !mission) startMission(gaspoGiver);
+    else if (P.car && nearGarage()) openGarage();
+    else toggleCar();
+  }
   if (code === 'KeyQ') radioSwitch(1);
   if (code === 'KeyZ') radioSwitch(-1);
   if (code === 'KeyK') openPhone();
@@ -1393,6 +1895,7 @@ function onKey(code) {
   if (code === 'KeyN') { foggy = !foggy; toast(t(foggy ? 'fog.on' : 'fog.off')); }
   if (code === 'KeyC') camDistIdx = (camDistIdx + 1) % 3;
   if (code === 'KeyH' && P.car) { horn(); for (const p of peds) if (!p.down && Math.hypot(p.x - P.x, p.z - P.z) < 18 && R() < 0.5) say(p, SHOUTS_DODGE[Math.floor(R() * SHOUTS_DODGE.length)]); }
+  if (code === 'KeyJ') tryPunch();
   if (code === 'KeyU') { muted = !muted; toast(t(muted ? 'audio.off' : 'audio.on')); }
   if (code === 'KeyR' && P.car) { P.car.h += 0; P.car.vf = 0; P.car.vel.set(0, 0); const v = W.nearestDriveVert(P.car.x, P.car.z); P.car.x = vx(v); P.car.z = vz(v); toast(t('vehicle.reset')); }
   if (code === 'Escape' && bigMap) { bigMap = false; big.style.display = 'none'; }
@@ -1408,12 +1911,12 @@ function toggleCar() {
       if (!W.insideBuilding(pos.x, pos.z)) { P.x = pos.x; P.z = pos.z; ok = true; break; }
     }
     if (!ok) { P.x = car.x; P.z = car.z; }
-    car.vf = 0; car.vel.set(0, 0); P.car = null; P.h = car.h; player.visible = true;
+    car.vf = 0; car.vel.set(0, 0); P.car = null; P.h = car.h; P.vx = P.vz = 0; player.visible = true;
     if (engGain) engGain.gain.value = 0;
     return;
   }
   let best = null, bd = 4.2;
-  for (const v of vehicles) { const d = Math.hypot(v.x - P.x, v.z - P.z) - v.spec.len / 2 + 1; if (d < bd) { bd = d; best = v; } }
+  for (const v of vehicles) { if (v.gaspoRival) continue; const d = Math.hypot(v.x - P.x, v.z - P.z) - v.spec.len / 2 + 1; if (d < bd) { bd = d; best = v; } }
   if (!best) { hint(t('hints.noVehicle')); return; }
   const wasOccupied = !!best.ai || !!best.cop;
   if (best.ai) {
@@ -1426,7 +1929,7 @@ function toggleCar() {
   }
   if (best.cop) { best.cop = false; const ci = cops.indexOf(best); if (ci >= 0) cops.splice(ci, 1); }
   if (starterLabel) { if (starterLabel.parent) starterLabel.parent.remove(starterLabel); starterLabel = null; }
-  P.car = best; best.vf = best.vf || 0; player.visible = false; camYaw = best.h; initAudio();
+  P.car = best; best.vf = best.vf || 0; P.vx = P.vz = 0; player.visible = false; camYaw = best.h; initAudio();
   if (station < 0) station = 0;
   { const rEl = $('radio'); if (rEl) rEl.textContent = '📻 ' + STATIONS[station].name; }
   if (wasOccupied) setWanted(best.type === 'vigili' ? 2 : 1);
@@ -1486,8 +1989,11 @@ function collideCar(car, isPlayer) {
     const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
     const vn = car.vel.x * nx + car.vel.y * nz;
     if (vn < 0) {
-      car.vel.x -= nx * vn * 1.35; car.vel.y -= nz * vn * 1.35;
-      const [fx, fz] = fwd(car.h); car.vf = (car.vel.x * fx + car.vel.y * fz) * 0.85;
+      car.vel.x -= nx * vn * 1.18; car.vel.y -= nz * vn * 1.18;
+      const [fx, fz] = fwd(car.h); car.vf = (car.vel.x * fx + car.vel.y * fz) * 0.70;
+      // urto di striscio: l'auto ruota verso il lato libero invece di incollarsi al muro
+      const side = fx * nz - fz * nx;
+      car.h += clamp(side * Math.min(0.18, -vn * 0.012), -0.14, 0.14);
       if (-vn > 4) {
         shake = Math.min(1, -vn / 15);
         beep(70 + R() * 30, 0.18, 'sawtooth', Math.min(0.2, -vn / 60));
@@ -1546,13 +2052,18 @@ function updateTraffic(car, dt) {
   const off = laneOff(ai.edge);
   const [tx, tz] = laneTarget(ai.from, ai.to, off);
   const dx = tx - car.x, dz = tz - car.z, dist = Math.hypot(dx, dz);
+  const fast = car.type === 'ferrari' || car.type === 'porsche';
   let target = ROAD_V[roadOf(ai.edge).t] || 6;
   if (car.type === 'trattore') target = Math.min(target, 6.5);
   if (car.type === 'apecar') target = Math.min(target, 9);
+  // Ferrari e Porsche sfrecciano: più veloci del traffico, ma frenano molto
+  // prima delle curve per non finire nei campi.
+  if (fast) target = Math.min(car.spec.maxV * 0.42, target * 2.6);
   if (ai.next) {
     const ax = vx(ai.to) - vx(ai.from), az = vz(ai.to) - vz(ai.from), bx = vx(ai.next.to) - vx(ai.to), bz = vz(ai.next.to) - vz(ai.to);
     const cos = (ax * bx + az * bz) / ((Math.hypot(ax, az) * Math.hypot(bx, bz)) || 1);
-    if (cos < 0.8 && dist < 25) target = Math.min(target, 3.5 + (cos + 1) * 3.5);
+    if (fast) { if (cos < 0.94 && dist < 65) target = Math.min(target, 4 + (cos + 1) * 9); }
+    else if (cos < 0.8 && dist < 25) target = Math.min(target, 3.5 + (cos + 1) * 3.5);
   }
   // look ahead for obstacles
   const [fx, fz] = fwd(car.h);
@@ -1591,7 +2102,7 @@ function updatePed(p, dt) {
     p.down -= dt;
     p.mesh.rotation.z = p.down > 0.6 ? Math.min(Math.PI / 2, p.mesh.rotation.z + dt * 8) : p.mesh.rotation.z * 0.85;
     p.x += p.dvx * dt; p.z += p.dvz * dt; p.dvx *= 0.9; p.dvz *= 0.9;
-    if (p.down <= 0) { p.mesh.rotation.z = 0; say(p, SHOUTS_HIT[Math.floor(R() * SHOUTS_HIT.length)]); }
+    if (p.down <= 0) { p.mesh.rotation.z = 0; p.fleeT = 4.5; say(p, SHOUTS_HIT[Math.floor(R() * SHOUTS_HIT.length)]); }
     animatePerson(p.mesh, 0, dt); return;
   }
   // danger from the player's car
@@ -1619,6 +2130,33 @@ function updatePed(p, dt) {
   }
   let sp = 0;
   if (p.waiting) { p.h = Math.atan2(P.x - p.x, P.z - p.z); animatePerson(p.mesh, 0, dt); if (!p.waveT || p.waveT < 0) { p.mesh.userData.armR.rotation.x = -2.6; } return; }
+  // chi non scappa, mena: si avvicina e risponde ai cazzotti
+  if (p.fightT > 0 && !P.car) {
+    p.fightT -= dt;
+    p.punchCd = Math.max(0, (p.punchCd || 0) - dt);
+    if (p.punchT > 0) p.punchT = Math.max(0, p.punchT - dt);
+    const dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz) || 1;
+    p.h += wrap(Math.atan2(dx, dz) - p.h) * Math.min(1, dt * 10);
+    if (d > 1.25) {
+      p.x += dx / d * 2.6 * dt; p.z += dz / d * 2.6 * dt;
+      W.collideCircle(p, 0.35);
+      animatePerson(p.mesh, 2.6, dt);
+    } else {
+      if (p.punchCd <= 0) {
+        p.punchCd = 1.15; p.punchT = 0.30;
+        // il colpo spinge indietro il giocatore e fa tremare la telecamera
+        P.vx -= dx / d * 2.2; P.vz -= dz / d * 2.2;
+        shake = Math.max(shake, 0.18);
+        damagePlayer(4 + R() * 3);
+        beep(105 + R() * 30, 0.07, 'square', 0.07);
+        if (R() < 0.5) say(p, SHOUTS_FIGHT[Math.floor(R() * SHOUTS_FIGHT.length)], 1.8);
+      }
+      animatePerson(p.mesh, 0, dt);
+    }
+    if (p.punchT > 0) punchPose(p.mesh.userData, p.punchT);
+    if (p.fightT <= 0) { p.fightT = 0; p.fleeT = 3; }
+    return;
+  }
   if (p.fleeT > 0) {
     p.fleeT -= dt; const ax = p.x - P.x, az = p.z - P.z, l = Math.hypot(ax, az) || 1;
     p.x += ax / l * 3.5 * dt; p.z += az / l * 3.5 * dt; p.h = Math.atan2(ax, az); sp = 3.5; W.collideCircle(p, 0.35);
@@ -1638,24 +2176,42 @@ function updatePed(p, dt) {
     sp = p.speed; p.x += dx / d * sp * dt; p.z += dz / d * sp * dt;
     const want = Math.atan2(dx, dz); p.h += wrap(want - p.h) * Math.min(1, dt * 6);
   }
+  // qualcuno ha bevuto un po' troppo: cammina storto e ogni tanto spara una frase
+  if (p.drunk && sp > 0) {
+    sp *= 0.55;
+    const sway = Math.sin(now * 2.1 + p.seed) * 0.75;
+    p.x += Math.cos(p.h) * sway * dt;
+    p.z -= Math.sin(p.h) * sway * dt;
+    p.mesh.rotation.z = Math.sin(now * 3.2 + p.seed) * 0.14;
+    W.collideCircle(p, 0.3);
+    if (Math.hypot(p.x - P.x, p.z - P.z) < 30 && SHOUTS_DRUNK.length && R() < dt * 0.05) {
+      say(p, SHOUTS_DRUNK[Math.floor(R() * SHOUTS_DRUNK.length)], 2.6);
+    }
+  }
   animatePerson(p.mesh, sp, dt);
 }
 
 function updatePlayerFoot(dt) {
-  if (garageOpen || phoneOpen) { P.speed = 0; player.position.set(P.x, P.y, P.z); player.rotation.y = P.h; return; }
+  if (garageOpen || phoneOpen || marangaOpen) { P.speed = 0; P.vx = P.vz = 0; player.position.set(P.x, P.y, P.z); player.rotation.y = P.h; return; }
   let ix = ((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0);
   let iz = ((keys.KeyW || keys.ArrowUp) ? 1 : 0) - ((keys.KeyS || keys.ArrowDown) ? 1 : 0);
   if (touch.active) { ix = touch.x; iz = -touch.y; }
   const run = keys.ShiftLeft || keys.ShiftRight || (touch.active && Math.hypot(touch.x, touch.y) > 0.9);
   const l = Math.hypot(ix, iz);
-  let sp = 0;
+  let tx = 0, tz = 0, sp = 0;
   if (l > 0.05) {
     const fx = Math.sin(camYaw), fz = Math.cos(camYaw), rx = -fz, rz = fx; // right vector
     const mx = (fx * iz + rx * ix) / Math.max(1, l), mz = (fz * iz + rz * ix) / Math.max(1, l);
     sp = (run ? 7.2 : 3.4) * Math.min(1, l) * (CHARACTERS[charIdx].speed || 1);
-    P.x += mx * sp * dt; P.z += mz * sp * dt;
+    tx = mx * sp; tz = mz * sp;
     const want = Math.atan2(mx, mz); P.h += wrap(want - P.h) * Math.min(1, dt * 12);
   }
+  // il corpo ha un po' d'inerzia: parte e si ferma in un attimo, ma non a scatti
+  const grip = l > 0.05 ? 14 : 18;
+  P.vx += (tx - P.vx) * Math.min(1, dt * grip);
+  P.vz += (tz - P.vz) * Math.min(1, dt * grip);
+  P.x += P.vx * dt; P.z += P.vz * dt;
+  sp = Math.hypot(P.vx, P.vz);
   if (keys.Space && P.y <= 0.001) { P.vy = 5.2; }
   P.vy -= 16 * dt; P.y = Math.max(0, P.y + P.vy * dt); if (P.y === 0) P.vy = Math.max(0, P.vy);
   W.collideCircle(P, 0.38);
@@ -1668,6 +2224,7 @@ function updatePlayerFoot(dt) {
   P.speed = sp;
   player.position.set(P.x, P.y, P.z); player.rotation.y = P.h;
   animatePerson(player, sp, dt, P.y > 0.15);
+  if (punchT > 0) punchPose(player.userData, punchT);
 }
 
 // ---------------- camera ----------------
@@ -1696,6 +2253,14 @@ function updateCamera(dt) {
   camera.position.copy(camPos);
   if (shake > 0) { camera.position.x += (R() - 0.5) * shake * 0.6; camera.position.y += (R() - 0.5) * shake * 0.4; shake = Math.max(0, shake - dt * 2.5); }
   camera.lookAt(camLook);
+  // effetto Campari Soda: la telecamera ondeggia per qualche secondo
+  if (drunkT > 0) {
+    drunkT = Math.max(0, drunkT - dt);
+    const k = drunkT / 7;
+    camera.rotation.z += Math.sin(now * 3.1) * 0.07 * k;
+    camera.position.x += Math.sin(now * 2.4) * 0.14 * k;
+    camera.position.y += Math.cos(now * 1.9) * 0.10 * k;
+  }
   const fovT = 62 + (P.car ? Math.min(14, P.car.speed * 0.35) : 0);
   camera.fov += (fovT - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
 }
@@ -1714,6 +2279,9 @@ function loop(time) {
   if (!started) { idleCam(dt); renderer.render(scene, camera); return; }
   if (bigMap) { renderer.render(scene, camera); return; }
 
+  punchCd = punchCd > dt ? punchCd - dt : 0;
+  if (punchT > 0) punchT = punchT > dt ? punchT - dt : 0;
+
   if (P.car) {
     const steps = 2; for (let i = 0; i < steps && P.car; i++) updatePlayerCar(P.car, dt / steps);
     if (P.car) { P.x = P.car.x; P.z = P.car.z; P.y = 0; }
@@ -1724,6 +2292,7 @@ function loop(time) {
     if (v === P.car) continue;
     if (v.hitCool) v.hitCool = Math.max(0, v.hitCool - dt);
     if (v.dead) { v.vf = 0; v.vel.set(0, 0); continue; }
+    if (gaspoRace && v === gaspoRace.car) { updateGaspoCar(dt); continue; }
     if (v.cop) updateCop(v, dt);
     else if (v.ai) updateTraffic(v, dt);
     else if (v.vf) { v.vf *= Math.max(0, 1 - dt * 2); advanceCarKinematic(v, dt); collideCar(v, false); if (Math.abs(v.vf) < 0.1) v.vf = 0; }
@@ -1764,14 +2333,20 @@ function loop(time) {
     ws.forEach((w, i) => { w.rotation.x += spin / w.scale.x; if (i < 2 && v.type !== 'trattore') w.rotation.y = v === P.car ? v.steer : 0; if (v.type === 'trattore' && i >= 2) w.rotation.y = 0; });
     if (v.type === 'apecar' && v === P.car) ws[0].rotation.y = v.steer;
     if (v.mesh.userData.siren) { const on = Math.floor(now * 6) % 2; v.mesh.userData.siren[0].material.color.set(on ? '#1e6bff' : '#0a1a40'); v.mesh.userData.siren[1].material.color.set(on ? '#0a1a40' : '#1e6bff'); }
-    // rollio, beccheggio e stop
+    // rollio, beccheggio e stop: la carrozzeria si muove con le sospensioni,
+    // non segue lo sterzo a scatti
     if (v === P.car) {
-      v.mesh.rotation.z = clamp(-v.steer * v.speed * 0.012, -0.08, 0.08);
-      v.mesh.rotation.x = clamp(-(v.accel || 0) * 0.0035, -0.05, 0.05);
+      const targetRoll = clamp(-v.steer * v.speed * 0.012 - (v.slip || 0) * 0.0035, -0.11, 0.11);
+      const targetPitch = clamp(-(v.accel || 0) * 0.0035 - (v.vy || 0) * 0.012, -0.07, 0.07);
+      v.roll = (v.roll || 0) + (targetRoll - (v.roll || 0)) * Math.min(1, dt * 7);
+      v.pitch = (v.pitch || 0) + (targetPitch - (v.pitch || 0)) * Math.min(1, dt * 7);
+      v.mesh.rotation.z = v.roll; v.mesh.rotation.x = v.pitch;
       const braking = keys.KeyS || keys.ArrowDown || keys.Space;
       for (const m of v.mesh.userData.tailMats || []) m.color.set(braking ? '#ff3a3a' : '#c01818');
     } else {
-      v.mesh.rotation.x = 0; v.mesh.rotation.z = 0;
+      v.roll = (v.roll || 0) * Math.max(0, 1 - dt * 5);
+      v.pitch = (v.pitch || 0) * Math.max(0, 1 - dt * 5);
+      v.mesh.rotation.x = v.pitch; v.mesh.rotation.z = v.roll;
     }
   }
   for (const p of peds) {
@@ -1797,10 +2372,18 @@ function loop(time) {
   radioTick();
   if (P.car) stats.km += (P.car.speed || 0) * dt / 1000;
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) { const f = $('flash'); if (f) f.classList.remove('on'); const m = $('flashmsg'); if (m) m.style.opacity = 0; } }
+  updateSmoke(dt);
+  updateMaranga(dt);
+  updateGaspo(dt);
   updateCamera(dt);
 
   // labels only when close
-  for (const pl of W.places) { const d = Math.hypot(pl.x - P.x, pl.z - P.z); pl.label.visible = pl.frazione ? d > 150 && d < 2500 : d < 160; }
+  for (const pl of W.places) {
+    const d = Math.hypot(pl.x - P.x, pl.z - P.z);
+    // le etichette dei POI spariscono da vicino: da 5 m un cartello lungo
+    // coprirebbe mezza strada. Da vicino ci pensa l'insegna sulla facciata.
+    pl.label.visible = pl.frazione ? d > 150 && d < 2500 : d > 28 && d < 160;
+  }
   for (const g of givers) { g.beacon.children[0].material.opacity = 0.25 + Math.sin(now * 3) * 0.08; }
   targetBeacon.children[0].material.opacity = 0.28 + Math.sin(now * 4) * 0.1;
   if (mission) {
@@ -1848,7 +2431,8 @@ function loop(time) {
     $('mission').style.display = 'block';
     const st = mission.steps[mission.step]; const d = Math.round(Math.hypot(st.x - P.x, st.z - P.z));
     const tl = Math.max(0, mission.left), mm = Math.floor(tl / 60), ss = Math.floor(tl % 60);
-    $('mission').innerHTML = `<b>${mission.title}</b><br>${st.text}<br><span class="tm ${tl < 15 ? 'low' : ''}">⏱ ${mm}:${String(ss).padStart(2, '0')}</span> · ${t('hud.missionReward', { dist: d, reward: mission.reward })}`;
+    const gLine = mission.id === 'race' && gaspoRace ? '<br>' + t('hud.gaspo', { n: Math.min(gaspoRace.step + 1, gaspoRace.legs.length), total: gaspoRace.legs.length }) : '';
+    $('mission').innerHTML = `<b>${mission.title}</b><br>${st.text}${gLine}<br><span class="tm ${tl < 15 ? 'low' : ''}">⏱ ${mm}:${String(ss).padStart(2, '0')}</span> · ${t('hud.missionReward', { dist: d, reward: mission.reward })}`;
   } else $('mission').style.display = 'none';
   // context hint
   if (hintT > 0) hintT -= dt; else {
@@ -1892,15 +2476,20 @@ function idleCam(dt) {
   on('pTaxi', () => startMissionById('taxi'));
   on('pPane', () => startMissionById('pane'));
   on('pGiro', () => startMissionById('giro'));
+  on('pRace', () => startMissionById('race'));
+  on('pBar', () => startMissionById('bar'));
   on('pPolice', bribe);
   on('pMeteo', () => { phoneView = 'meteo'; renderMeteo(); });
   on('pClose', closePhone);
+  on('marangaYes', () => closeMaranga('maranga.yesReply'));
+  on('marangaNo', () => closeMaranga('maranga.noReply'));
 }
 addEventListener('keydown', (e) => { if (started && !garageOpen && !phoneOpen) keyCheat(e.key); });
 
 $('loading').style.display = 'none';
 $('intro').style.display = 'flex';
 renderLightPick();
+renderLangPick();
 if (lightMode === 'reale') refreshWeather(true);
 $('play').addEventListener('click', () => {
   started = true; $('intro').style.display = 'none'; $('hud').style.display = 'block'; initAudio();
@@ -1926,6 +2515,23 @@ window.__game = {
   get lightMode() { return lightMode; }, setLightMode, get weather() { return weather; }, get weatherState() { return weatherState; },
   setWeather: (w) => { weather = w; weatherState = w ? 'ok' : 'idle'; weatherT = now; }, get sunDir() { return sunDir; }, get rainOn() { return rainMesh.visible; },
   get starterCar() { return starterCar; },
+  get fumbo() { return fumboNpc ? { x: fumboNpc.position.x, z: fumboNpc.position.z, visible: fumboNpc.visible, inside: W.insideBuilding(fumboNpc.position.x, fumboNpc.position.z) } : null; },
+  get gaspo() { return gaspoNpc ? { x: gaspoNpc.position.x, z: gaspoNpc.position.z, visible: gaspoNpc.visible, inside: W.insideBuilding(gaspoNpc.position.x, gaspoNpc.position.z), beer: !!gaspoNpc.userData.gaspoBeer } : null; },
+  get gaspoRace() { return gaspoRace ? { x: gaspoRace.car.x, z: gaspoRace.car.z, v: gaspoRace.car.vf, leg: gaspoRace.leg, step: gaspoRace.step, node: gaspoRace.node, legs: gaspoRace.legs.length, paths: gaspoRace.legs.map(p => p.length) } : null; },
+  get maranga() { return MARANGA ? { x: MARANGA.npc.position.x, z: MARANGA.npc.position.z, open: marangaOpen } : null; },
+  get orto() {
+    return ORTO ? {
+      x: ORTO.poi.x, z: ORTO.poi.z,
+      minx: ORTO.bounds.min.x, maxx: ORTO.bounds.max.x, minz: ORTO.bounds.min.z, maxz: ORTO.bounds.max.z,
+      footprints: ORTO.footprints,
+      door: ORTO.doorOut, walls: { door: ORTO.walls.door && { mx: ORTO.walls.door.mx, mz: ORTO.walls.door.mz }, front: ORTO.walls.front && { mx: ORTO.walls.front.mx, mz: ORTO.walls.front.mz } },
+    } : null;
+  },
+  get chiesa() { return CHIESA ? { tower: CHIESA.tower, x: CHIESA.church.cx, z: CHIESA.church.cz, h: CHIESA.church.h } : null; },
+  get mission() { return mission ? { id: mission.id, step: mission.step, total: mission.steps.length, x: mission.steps[mission.step] && mission.steps[mission.step].x, z: mission.steps[mission.step] && mission.steps[mission.step].z, left: mission.left } : null; },
+  get drunk() { return drunkT; },
   get station() { return station; }, get phoneOpen() { return phoneOpen; }, get garageOpen() { return garageOpen; },
-  openGarage, closeGarage, openPhone, closePhone,
+  openGarage, closeGarage, openPhone, closePhone, startMissionById,
+  punch: tryPunch, get punchState() { return { t: punchCd, anim: punchT }; }, get raceCar() { return raceCar; },
+  stepGaspo: (dt) => updateGaspoCar(dt), stepFumbo: (dt) => updateFumboPatrol(dt),
 };

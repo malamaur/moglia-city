@@ -1,0 +1,61 @@
+{
+  "_nota": "POI non presenti su OpenStreetMap, segnalati da Federico o ricavati da fonti locali. Coordinate WGS84; tools/osm2json.py li converte nelle coordinate del gioco. Le voci con 'approssimata' vanno verificate sul posto.",
+  "pois": [
+    {
+      "n": "Ortofrutta Bergamini",
+      "a": "shop:greengrocer",
+      "lat": 44.9317703,
+      "lon": 10.9113998,
+      "nota": "Via XX Settembre 16, Moglia. Segnalato il 4/12/2026."
+    },
+    {
+      "n": "Scuola Primaria A. Martini",
+      "a": "amenity:school",
+      "lat": 44.9321968,
+      "lon": 10.9101897,
+      "nota": "Piazza A. Martini 10, Moglia. Coordinate da Nominatim/OSM."
+    },
+    {
+      "n": "Biblioteca Comunale",
+      "a": "amenity:library",
+      "lat": 44.93444,
+      "lon": 10.91259,
+      "nota": "Via Giulio Romano 5, nel centro polivalente Mondo 3."
+    },
+    {
+      "n": "Carabinieri",
+      "a": "amenity:police",
+      "lat": 44.929964,
+      "lon": 10.910282,
+      "nota": "Viale Virgilio 7, Moglia. Posizione approssimata sul viale."
+    },
+    {
+      "n": "Farmacia Berni",
+      "a": "amenity:pharmacy",
+      "lat": 44.932198,
+      "lon": 10.913137,
+      "nota": "Via XX Settembre 7/11, Moglia. Posizione approssimata sulla via."
+    },
+    {
+      "n": "Farmacia Roveda",
+      "a": "amenity:pharmacy",
+      "lat": 44.960903,
+      "lon": 10.948547,
+      "nota": "Piazza Cesare Battisti 85/22, Bondanello. Posizione approssimata sulla piazza."
+    },
+    {
+      "n": "Chiesa di Santa Croce",
+      "a": "place_of_worship",
+      "lat": 44.9595162,
+      "lon": 10.9471705,
+      "nota": "Parrocchia di Bondanello (Santa Croce), comprende anche Trivellano e Coazze. Posizione approssimata sul centro di Bondanello."
+    },
+    {
+      "n": "Piscina di Moglia",
+      "a": "leisure:sports_centre",
+      "lat": 44.93822,
+      "lon": 10.91704,
+      "nota": "Piscina comunale, da OSM (leisure=sports_centre)."
+    }
+  ]
+}

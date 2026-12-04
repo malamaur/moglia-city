@@ -17,6 +17,7 @@
         "walk": "camina · guida (anca i frècce)",
         "mouse": "guàrda intórna (cliche per blocàr el cursór)",
         "run": "cor",
+        "punch": "pügn · clic del mouse",
         "vehicle": "sal / cala da un veicol",
         "jump": "salta · fren a man",
         "horn": "clacson · mét l'auto in strada",
@@ -29,6 +30,7 @@
         "pane": "consegne del pan a temp",
         "taxi": "accompagna i client",
         "giro": "gara a tape",
+        "race": "sfida de Gaspo a l'Officina Gasparini",
         "police": "fà el malfàt e scapa da le stèle",
         "garage": "vernìs e mutór per la tò auto",
         "panini": "20 panìn scondù in paés e 5 salt acrobàtic"
@@ -39,24 +41,28 @@
       "credit": "Strade, edifici e luoghi: © OpenStreetMap contributors, licenza ODbL. Facciate e altezze generate dove mancano i dati."
     },
     "hud": {
-      "help": "E sal/cala · Q radio · K telefòn · M mappa · L luce/meteo · N nebbia · C telecamera",
+      "help": "E sal/cala · J pügn · Q radio · K telefòn · M mappa · L luce/meteo · N nebbia · C telecamera",
       "hintEnterCar": "Prem E per salì",
       "hintEnterCarTouch": "Prem 🚗 per salì",
       "hintExitCar": "E per calàr · H clacson · Q radio",
       "hintGarage": "E per andàr in officina",
-      "missionReward": "{dist} m · premi {reward} €"
+      "missionReward": "{dist} m · premi {reward} €",
+      "gaspo": "🍺 Gaspo: tapa {n}/{total}"
     },
     "characters": {
       "luca": { "tag": "El véloce", "desc": "El cor püsé de tüti" },
       "ada": { "tag": "La furnèra", "desc": "Salute de vendèmia" },
       "gigi": { "tag": "El mecànic", "desc": "Officina con isconto" },
-      "sara": { "tag": "La turista", "desc": "+200 € in scarsèla" }
+      "sara": { "tag": "La turista", "desc": "+200 € in scarsèla" },
+      "fumbo": { "tag": "El fumatòr", "desc": "El fuma semper e 'l va pian" }
     },
     "vehicles": {
       "utilitaria": "Utilitaria",
       "berlina": "Berlina",
       "compatta": "Compata sportiva",
       "sportiva": "Sportiva",
+      "ferrari": "Ferrari",
+      "porsche": "Porsche",
       "furgone": "Furgon",
       "camion": "Camion",
       "autobus": "Autobus",
@@ -88,6 +94,22 @@
         "title": "Giro de Moglia",
         "start": "🏁 Via! Passa da tute le tape prima che 'l temp el scada.",
         "step": "Tapa {n}/{total}: {name}"
+      },
+      "race": {
+        "title": "Sfida in paés",
+        "start": "🏎️ Sfida! La Ferrari l'è chi denanz: passa da le tape prima che 'l temp el scada.",
+        "step": "Tapa {n}/{total}: {name}",
+        "needCar": "Per la sfida te sèrve n'auto!",
+        "car": "Ferrari de la sfida",
+        "challenge": "Gara in machina? Vado fort, ma te podet rivàrgh!",
+        "pressE": "Prem E per acetàr la sfida de Gaspo",
+        "gaspoWins": "🍺 Gaspo l'ha vint la sfida! Pröva amò."
+      },
+      "bar": {
+        "title": "Giro dei bar",
+        "start": "🍺 Giro dei bar: passa da tüti i bar del paés e bévi un Campari Soda a ogni tapa!",
+        "step": "Bar {n}/{total}: {name}",
+        "drink": "🍹 Campari Soda al {name}! Ala salute!"
       }
     },
     "wanted": {
@@ -135,6 +157,8 @@
         "taxi": "Ciama un client da cariàr",
         "pane": "Na növa consegna del pan",
         "giro": "Gara a tape per el paés",
+        "race": "Ciama Gaspo per na sfida in paés",
+      "bar": "Giro dei bar con Campari Soda",
         "police": "Paga la multa e mét a zéro el ricercà",
         "meteo": "Moglia adès, sempre dì o ciclo de zög"
       },
@@ -155,10 +179,28 @@
     },
     "peds": {
       "dodge": ["Ohé!", "Ma te sé mat?!", "Piàn!", "Òcio!", "Va' piàn!", "Eh là!"],
-      "hit": ["Ma va' là!", "Ahi!", "Te gh'è la patente?", "Ma dai!"],
-      "car": ["Ehi! La me machina!", "Làder! Torna chi!", "Ma còssa fet?!"],
+      "hit": ["Ma va' là!", "Ahi!", "Te gh'è la patente?", "Ma aluraa!", "Dio can!", "Madona vaca!"],
+      "fight": ["Te vöi?", "Vegn chi!", "Te sé mat!", "Ahi, basta!"],
+      "car": ["Ehi! La me machina!", "Làder! Torna chi!", "Ma còssa fet?!", "Dio can, la me machina!"],
       "honk": ["Dai, mòvte!", "Alóra?!", "Svéglia!"],
-      "driverLost": "La me machina!"
+      "driverLost": "La me machina!",
+      "drunk": ["Buo...", "Te sé me amig!", "N'atar gir!", "Viva Moglia!", "El mónd el gira!", "Chi l'è che me ciàpa?", "Ahi, la tèsta!"]
+    },
+    "shop": {
+      "enter": "Ortofrutta Bergamini · te sé dentar",
+      "exit": "Te sé fora de l'orto",
+      "hintEnter": "E per entrare in de l'orto",
+      "hintExit": "E per sortìr"
+    },
+    "fumbo": {
+      "near": "Qua ghet?"
+    },
+    "maranga": {
+      "ask": "Ghet na sigareta?",
+      "yes": "Sì, te la do",
+      "no": "No, rangiat",
+      "yesReply": "Grassie, te sé un amig!",
+      "noReply": "Va bè, bon..."
     },
     "fx": {
       "stunt": "🤸 Salt acrobàtic! +{reward} €",
@@ -166,6 +208,7 @@
       "paninoSource": " da {src}",
       "health": "❤️ Salute a post",
       "armor": "🛡️ Armadüra a post",
+      "knockout": "👊 KO! +{reward} €",
       "wrecked": "💥 Auto distruta!"
     },
     "hints": {

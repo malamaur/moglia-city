@@ -9,9 +9,9 @@ set -e
 mkdir -p data
 if [ -n "$BBOX" ]; then
   echo "Scarico OSM per bbox $BBOX…"
-  curl -fL --retry 3 -o data/moglia.osm "https://overpass-api.de/api/map?bbox=$BBOX"
+  curl -fL --retry 3 -A "moglia-city/0.3 (dev)" -o data/moglia.osm "https://overpass-api.de/api/map?bbox=$BBOX"
 else
   echo "Scarico OSM per tutto il comune di Moglia (confine amministrativo)…"
-  curl -fL --retry 3 -o data/moglia.osm --data-urlencode "data@tools/comune-moglia.overpassql" https://overpass-api.de/api/interpreter
+  curl -fL --retry 3 -A "moglia-city/0.3 (dev)" -o data/moglia.osm --data-urlencode "data@tools/comune-moglia.overpassql" https://overpass-api.de/api/interpreter
 fi
 echo "Fatto: data/moglia.osm ($(wc -c < data/moglia.osm) byte). Ora: npm run data"

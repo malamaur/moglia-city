@@ -123,6 +123,23 @@ def add_building(p, t):
     if t.get('name'): d['n'] = t['name']
     if t.get('amenity'): d['a'] = t['amenity']
     buildings.append(d)
+    # Negozi, uffici e servizi mappati sull'edificio (non su un nodo): diventano POI
+    # al centro della sagoma, così compaiono in mappa, nelle missioni e sulle insegne.
+    if t.get('name') and (t.get('shop') or t.get('amenity') or t.get('tourism') or t.get('office') or t.get('healthcare')):
+        xs, zs = p[:-2:2], p[1:-2:2]
+        pois.append({
+            'x': round(sum(xs) / len(xs), 1), 'z': round(sum(zs) / len(zs), 1), 'n': t['name'],
+            'a': t.get('amenity') or ('shop:' + t['shop'] if t.get('shop') else (t.get('tourism') or t.get('office') or t.get('healthcare'))),
+        })
+
+def add_area_poi(p, t):
+    """POI per aree con nome ma senza tag building (chiesa, distributore, campeggio...)."""
+    if not t.get('name'): return
+    a = t.get('amenity') or ('shop:' + t['shop'] if t.get('shop') else (t.get('tourism') or t.get('office') or t.get('healthcare')))
+    if not a: return
+    xs, zs = p[:-2:2], p[1:-2:2]
+    if not xs: return
+    pois.append({'x': round(sum(xs) / len(xs), 1), 'z': round(sum(zs) / len(zs), 1), 'n': t['name'], 'a': a})
 
 def area_kind(t):
     if t.get('natural') == 'water' or t.get('waterway') == 'riverbank' or t.get('landuse') in ('reservoir', 'basin'): return 'water'
@@ -148,18 +165,20 @@ for mem, t in rels:
         if ty == 'way': used_in_rel.add(r)
     for ring in join_rings(outers):
         p = pts(ring)
-        if 'building' in t: add_building(p, t)
+        if 'building' in t or t.get('amenity') == 'place_of_worship': add_building(p, t)
         else:
             k = area_kind(t)
             if k: areas.append({'k': k, 'p': p[:-2]})
+            add_area_poi(p, t)
 
 for wid, (nd, t) in ways.items():
     p = pts(nd)
     if len(p) < 4: continue
     closed = nd[0] == nd[-1]
-    if 'building' in t:
+    if 'building' in t or t.get('amenity') == 'place_of_worship':
         if closed: add_building(p, t)
         continue
+    if closed: add_area_poi(p, t)
     hw = t.get('highway')
     if hw in ROADW and not (hw == 'pedestrian' and closed and t.get('area') == 'yes'):
         ids = [n for n in nd if n in nodes]
@@ -243,6 +262,16 @@ for a in areas:
     q = a['p'] if all(_inside(a['p'][i], a['p'][i + 1]) for i in range(0, len(a['p']), 2)) else clip_poly(a['p'])
     if q: _areas.append({**a, 'p': q})
 areas = _areas
+# POI locali segnalati a mano (non presenti su OSM): data/poi-locali.json
+_lp = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'data', 'poi-locali.json')
+if _os.path.exists(_lp):
+    for p in _json.load(open(_lp, encoding='utf-8')).get('pois', []):
+        pois.append({
+            'x': round((p['lon'] - LON0) * KX, 1),
+            'z': round(-(p['lat'] - LAT0) * KZ, 1),
+            'n': p['n'], 'a': p['a'],
+        })
+
 pois = [d for d in pois if _inside(d['x'], d['z'])]
 b = {'minlon': LON0 + CX0 / KX, 'maxlon': LON0 + CX1 / KX, 'maxlat': LAT0 - CZ0 / KZ, 'minlat': LAT0 - CZ1 / KZ}
 

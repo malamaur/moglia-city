@@ -9,6 +9,10 @@
       "addr:street": "Via Edmondo De Amicis",
       "addr:housenumber": "6",
       "amenity": "restaurant"
+    },
+    "161219026": {
+      "name": "Chiesa di San Giovanni Battista",
+      "addr:street": "Piazza Don A. Ghidini"
     }
   }
 }

@@ -12,6 +12,7 @@
     "glb": "node tools/export-glb.mjs",
     "spike:three": "node tools/measure-three.mjs",
     "spike:godot": "node tools/measure-godot.mjs",
+    "roofs": "python3 tools/orto2roofs.py",
     "test": "node tests/smoke.mjs"
   },
   "keywords": ["threejs", "game", "openstreetmap", "moglia", "mantova", "webgl"],
