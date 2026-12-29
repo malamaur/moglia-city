@@ -4,12 +4,16 @@
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import http from 'node:http';
+import { applicaRilievo } from './tools/rilievo/applica.mjs';
 
 const DEV = process.argv.includes('--dev');
 const PORT = Number(process.env.PORT || 8000);
 
 function assemble(js) {
-  const data = fs.readFileSync('data/moglia.json', 'utf8').replace(/<\//g, '<\\/');
+  const mappa = JSON.parse(fs.readFileSync('data/moglia.json', 'utf8'));
+  const ril = applicaRilievo(mappa); // altezze, corpi e colori rilevati (data/rilievo/)
+  if (ril.altezze || ril.colori) console.log(`rilievo: ${ril.altezze} altezze, ${ril.colori} colori, ${ril.corpi} corpi${ril.orfani ? `, ${ril.orfani} senza edificio` : ''}`);
+  const data = JSON.stringify(mappa).replace(/<\//g, '<\\/');
   const roofs = fs.existsSync('data/roofs.json')
     ? fs.readFileSync('data/roofs.json', 'utf8').replace(/<\//g, '<\\/')
     : 'null';
@@ -48,7 +52,7 @@ if (!DEV) {
   });
   await ctx.watch();
   // ricostruisce anche quando cambiano il template o i dati
-  for (const f of ['src/index.template.html', 'data/moglia.json']) fs.watchFile(f, { interval: 500 }, () => ctx.rebuild());
+  for (const f of ['src/index.template.html', 'data/moglia.json', 'data/rilievo/altezze.json', 'data/rilievo/facciate.json']) fs.watchFile(f, { interval: 500 }, () => ctx.rebuild());
   http.createServer((req, res) => {
     const html = fs.existsSync('dist/index.html') ? fs.readFileSync('dist/index.html') : 'Build in corso…';
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });

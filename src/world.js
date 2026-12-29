@@ -340,8 +340,12 @@ export function buildWorld(D, scene) {
     if (kind === 'x') col = new THREE.Color('#9a8f80');
     if (kind === 'c') col = new THREE.Color('#e6cfa8');
     if (bd.col) col = new THREE.Color(bd.col);
+    // colore misurato: si divide per il tono medio dell'intonaco, così a schermo si vede quello vero
+    if (bd.mis) { const t = new THREE.Color('#efe8dd'); col.setRGB(col.r / t.r, col.g / t.g, col.b / t.b); }
     // colore reale del tetto campionato dall'ortofoto
-    const roofCol = RF && RF.colors[bi] ? new THREE.Color(RF.colors[bi]) : null;
+    const roofHex = bd.tc || (RF && RF.colors[bd.src ?? bi]); // tc: colore del tetto dal rilievo
+    const roofCol = roofHex ? new THREE.Color(roofHex) : null;
+    const gableCol = bd.roof === 'gable' ? col : null; // due falde con timpani, altrimenti padiglione
     let minx = 1e9, minz = 1e9, maxx = -1e9, maxz = -1e9, cx = 0, cz = 0;
     let u = 0;
     for (let i = 0; i < n; i++) {
@@ -368,8 +372,8 @@ export function buildWorld(D, scene) {
     if (hidden) continue;
     const pitched = !bd.flat && (kind === 'r' || kind === 'c' || kind === 'f') && h >= 3;
     const obb = pitched ? fitOBB(p) : null;
-    if (pitched && n === 4 && isRect(p)) hipRoof(roofB, p, h, roofCol || white);
-    else if (obb && obb.ratio > 0.86) hipRoof(roofB, obb.p, h, roofCol || white);
+    if (pitched && n === 4 && isRect(p)) hipRoof(roofB, p, h, roofCol || white, gableCol);
+    else if (obb && obb.ratio > 0.86) hipRoof(roofB, obb.p, h, roofCol || white, gableCol);
     else {
       const contour = []; for (let i = 0; i < n; i++) contour.push(new THREE.Vector2(p[i * 2], p[i * 2 + 1]));
       const tris = THREE.ShapeUtils.triangulateShape(contour, []);
@@ -407,7 +411,7 @@ export function buildWorld(D, scene) {
     }
     return true;
   }
-  function hipRoof(b, p, h, c) {
+  function hipRoof(b, p, h, c, gable = null) {
     // corners A B C D; make AB a long side
     let P = []; for (let i = 0; i < 4; i++) P.push([p[i * 2], p[i * 2 + 1]]);
     const d01 = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]), d12 = Math.hypot(P[2][0] - P[1][0], P[2][1] - P[1][1]);
@@ -416,7 +420,7 @@ export function buildWorld(D, scene) {
     const L = Math.max(d01, d12), S = Math.min(d01, d12);
     const M1 = [(A[0] + Dd[0]) / 2, (A[1] + Dd[1]) / 2], M2 = [(B[0] + C[0]) / 2, (B[1] + C[1]) / 2];
     const ux = (M2[0] - M1[0]) / L, uz = (M2[1] - M1[1]) / L;
-    const ins = Math.min(S / 2, L / 2 - 0.01);
+    const ins = gable ? -0.35 : Math.min(S / 2, L / 2 - 0.01);
     const R1 = [M1[0] + ux * ins, M1[1] + uz * ins], R2 = [M2[0] - ux * ins, M2[1] - uz * ins];
     const rh = h + Math.min(S * 0.28, 4.5);
     const o = 0.35; // eave overhang
@@ -429,8 +433,16 @@ export function buildWorld(D, scene) {
     const face = (pts) => { if (pts.length === 3) upTri(b, pts[0], pts[1], pts[2], c); else upQuad(b, pts[0], pts[1], pts[2], pts[3], c); };
     face([V(a, ye), V(bb, ye), V(R2, rh), V(R1, rh)]);
     face([V(cc, ye), V(dd, ye), V(R1, rh), V(R2, rh)]);
-    face([V(dd, ye), V(a, ye), V(R1, rh)]);
-    face([V(bb, ye), V(cc, ye), V(R2, rh)]);
+    if (gable) {
+      // timpani: muro color facciata nel piano della parete (due versi, il materiale è a faccia singola)
+      for (const [P0, P1, M] of [[Dd, A, M1], [B, C, M2]]) {
+        const t = [V(P0, ye), V(P1, ye), V(M, rh - 0.05)];
+        flatB.tri(t[0], t[1], t[2], gable); flatB.tri(t[2], t[1], t[0], gable);
+      }
+    } else {
+      face([V(dd, ye), V(a, ye), V(R1, rh)]);
+      face([V(bb, ye), V(cc, ye), V(R2, rh)]);
+    }
     // flat cap under eaves so you can't see inside
     upQuad(b, V(a, h - 0.01), V(bb, h - 0.01), V(cc, h - 0.01), V(dd, h - 0.01), new THREE.Color('#8a6a55'));
   }

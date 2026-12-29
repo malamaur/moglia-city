@@ -14,3 +14,6 @@ spike/godot/moglia.glb.import
 .gstack/
 .cache/
 server-data/
+# foto del rilievo: possono contenere persone, targhe e posizioni GPS
+foto/
+__pycache__/

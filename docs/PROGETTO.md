@@ -238,6 +238,26 @@ La foto 2 (viale alberato con lampioni) mostra soprattutto la strada: è servita
 
 Dalle foto vengono colori, piani, finestre, piano terra, tetto, pensiline e insegne; altezze corrette a mano (es. Alice 13,2 m invece di 9,5). Le sagome e le collisioni restano quelle OSM. Codice in `src/fotorilievi.js`.
 
+## Rilievo di altezze, forme e colori (dicembre 2026)
+
+In OSM le altezze di Moglia mancano quasi sempre: `osm2json.py` le stima dalla superficie, in parte a caso, e i colori delle facciate vengono da una tavolozza. Il rilievo sostituisce le stime con dati misurati, un edificio alla volta.
+
+| Cosa | Fonte | Strumento | File |
+|---|---|---|---|
+| Altezza alla gronda, corpi a quote diverse | DBGT Regione Lombardia, CC BY 4.0, rilievo 2010 | `tools/rilievo/altezze.py` | `data/rilievo/altezze.json` |
+| Colore facciata, piani, tetto | foto proprie in `foto/` (non versionate) | `tools/rilievo/facciate.py` | `data/rilievo/facciate.json` |
+| Colore dei tetti | Ortofoto AGEA 2024, CC BY 4.0 | `npm run roofs` | `data/roofs.json` |
+
+In Claude Code: `/rilievo altezze`, `/rilievo foto`, `/rilievo Via Garibaldi`. Gli agenti sono in `.claude/agents/`: `rilievo-altezze`, `rilievo-facciate`, `rilievo-verificatore`.
+
+- `build.mjs` applica solo le voci con stato `ok` (`tools/rilievo/applica.mjs`); `data/moglia.json` non cambia. Senza rilievo il gioco resta com'era.
+- Il DBGT è precedente al terremoto del 2012: dove la sagoma non coincide più con OSM l'altezza resta `da_verificare`.
+- Gli edifici modellati a mano sono elencati in `tools/rilievo/comune.py` (`A_MANO_*`): se se ne aggiunge uno nel codice, va aggiunto anche lì.
+- Gli edifici si riconoscono dal baricentro. Se OSM corregge una sagoma, `npm run rilievo:stato` segnala la voce rimasta orfana.
+- Quando `altezze.json` entra nel repository va aggiunta ai crediti l'attribuzione "Regione Lombardia - Database Geo-Topografico (CC BY 4.0)".
+- Limite noto: 14 isolati del centro in OSM sono una sola sagoma sopra gli 800 m² con più case dentro. Per dare a ogni casa il suo colore vanno prima divisi in OpenStreetMap.
+- `npm run test:rilievo` prova tutto con dati sintetici.
+
 ## Verifica
 
 Al 22/11/2026:
