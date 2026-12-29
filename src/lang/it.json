@@ -42,7 +42,7 @@
       "cheats": "Trucchi: digita",
       "play": "Gioca",
       "welcome": "Benvenuto a Moglia, {name}! Hai un'auto davanti: premi E per salire.",
-      "credit": "Strade, edifici e luoghi: © OpenStreetMap contributors, licenza ODbL. Facciate e altezze generate dove mancano i dati."
+      "credit": "Strade, edifici e luoghi: © OpenStreetMap contributors, licenza ODbL. Altezze: Regione Lombardia, Database Geo-Topografico (CC BY 4.0), rilievo 2010, elaborate. Facciate generate dove mancano i dati."
     },
     "hud": {
       "help": "E sali/scendi · J pugni · Q radio · K telefono · M mappa · L luce/meteo · N nebbia · C telecamera",

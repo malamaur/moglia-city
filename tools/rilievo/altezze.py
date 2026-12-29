@@ -7,7 +7,8 @@
 Il dato: classe "Unità volumetrica" (UN_VOL), attributo UN_VOL_AV = altezza alla gronda in metri.
 Licenza CC BY 4.0, attribuzione "Regione Lombardia - DBGT".
 ATTENZIONE: per Moglia il rilievo è del 2010, prima del terremoto del maggio 2012. Dove la sagoma
-del 2010 non corrisponde a quella OSM di oggi l'altezza NON viene applicata ("da_verificare").
+non corrisponde a quella OSM l'altezza NON viene applicata ("da_verificare"), ma il controllo vale poco:
+le sagome OSM di Moglia coincidono con il DBGT, quindi sono anch'esse del 2010 salvo correzioni successive.
 """
 import argparse
 import collections
@@ -263,11 +264,15 @@ def rileva(e, vol, gr, sp):
     fascia = [(c, v["h"]) for c, v in sopra if abs(v["h"] - best[1]["h"]) < SALTO / 2]
     h = sum(c * x for c, x in fascia) / sum(c for c, _ in fascia)
     r = {"h": round(h, 1), "iou": round(iou, 2), "x": round(e["x"], 1), "z": round(e["z"], 1), "area": round(e["area"])}
-    alt = [v["h"] for _, v in sopra if v["area"] >= PARTE_MIN]
-    if len(alt) > 1 and max(alt) - min(alt) >= SALTO and iou >= 0.75:
+    # solo i volumi che stanno quasi tutti dentro la sagoma: gli altri sono del vicino e finirebbero due volte in mappa
+    corpi = sorted((v for c, v in sopra if v["area"] >= PARTE_MIN and c >= 0.8 * v["area"]), key=lambda v: -v["area"])
+    alt = [v["h"] for v in corpi]
+    # le sagome dei corpi non hanno cortili: se la somma non torna si resta all'altezza unica
+    copre = sum(v["area"] for v in corpi) / e["area"]
+    if len(alt) > 1 and max(alt) - min(alt) >= SALTO and iou >= 0.75 and 0.85 <= copre <= 1.1:
         # corpi a quote diverse: ognuno con la propria sagoma
         r["parti"] = [{"p": [round(c + sp[k % 2], 1) for k, c in enumerate(v["p"])], "h": round(v["h"], 1)}
-                      for _, v in sorted(sopra, key=lambda s: -s[1]["area"]) if v["area"] >= PARTE_MIN]
+                      for v in corpi]
     if iou < IOU_MIN:
         r["stato"], r["nota"] = "da_verificare", "sagoma diversa da quella del 2010"
         r.pop("parti", None)

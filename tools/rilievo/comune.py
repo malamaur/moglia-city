@@ -18,7 +18,8 @@ CACHE = os.path.join(RADICE, ".cache", "rilievo")
 # il rilievo automatico non li tocca. Nome del POI o dell'edificio, oppure punto [x, z].
 A_MANO_NOMI = ["Panificio Ada", "Alice", "Intesa Sanpaolo", "Ortofrutta Bergamini",
                "Municipio", "Chiesa di San Giovanni Battista"]
-A_MANO_PUNTI = [(157, 183), (166, 154)]
+# (58.9, 174.9) è il campanile (27 m nel DBGT): il gioco ne disegna già uno in chiesa.js
+A_MANO_PUNTI = [(157, 183), (166, 154), (58.9, 174.9)]
 
 
 def leggi(path, default=None):

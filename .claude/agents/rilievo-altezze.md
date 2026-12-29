@@ -22,6 +22,7 @@ I numeri escono solo dagli script in `tools/rilievo/`. Non scrivere a mano nei J
 ## Cose da sapere
 
 - Il DBGT di Moglia è del **2010**, prima del terremoto del maggio 2012. Gli edifici con sagoma cambiata finiscono in `da_verificare` e il gioco non li usa. Non forzarli mai a `ok`: servono una foto o un sopralluogo.
+- Le sagome OSM di Moglia coincidono con il DBGT al centimetro: derivano dalla stessa carta del 2010. Il confronto tra le due quindi **non** scopre demolizioni e ricostruzioni, tranne dove qualcuno ha già corretto OSM. Per quelle servono l'ortofoto 2024, foto o chi abita lì.
 - Una sagoma uguale non garantisce che l'edificio sia lo stesso: chi è stato ricostruito sulla stessa pianta può avere un'altra altezza. Dillo nel resoconto.
 - `h` è l'altezza alla **gronda**, non al colmo.
 - Gli edifici segnati A MANO sono modellati nel codice e vanno lasciati stare.

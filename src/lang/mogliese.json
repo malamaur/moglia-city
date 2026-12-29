@@ -42,7 +42,7 @@
       "cheats": "Truchi: scriv",
       "play": "Zöga",
       "welcome": "Benvegnù a La Mòja, {name}! Gh'è un'auto davanti: prem E per salì.",
-      "credit": "Strade, edifici e luoghi: © OpenStreetMap contributors, licenza ODbL. Facciate e altezze generate dove mancano i dati."
+      "credit": "Strade, edifici e luoghi: © OpenStreetMap contributors, licenza ODbL. Altezze: Regione Lombardia, Database Geo-Topografico (CC BY 4.0), rilievo 2010, elaborate. Facciate generate dove mancano i dati."
     },
     "hud": {
       "help": "E sal/cala · J pügn · Q radio · K telefòn · M mappa · L luce/meteo · N nebbia · C telecamera",

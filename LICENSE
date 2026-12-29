@@ -25,3 +25,7 @@ SOFTWARE.
 Map data in the data/ directory: © OpenStreetMap contributors,
 available under the Open Database License (ODbL) 1.0:
 https://opendatacommons.org/licenses/odbl/1-0/
+
+Building heights in data/rilievo/altezze.json: Regione Lombardia, Database
+Geo-Topografico, CC BY 4.0, modified:
+https://creativecommons.org/licenses/by/4.0/

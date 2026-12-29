@@ -251,10 +251,11 @@ In OSM le altezze di Moglia mancano quasi sempre: `osm2json.py` le stima dalla s
 In Claude Code: `/rilievo altezze`, `/rilievo foto`, `/rilievo Via Garibaldi`. Gli agenti sono in `.claude/agents/`: `rilievo-altezze`, `rilievo-facciate`, `rilievo-verificatore`.
 
 - `build.mjs` applica solo le voci con stato `ok` (`tools/rilievo/applica.mjs`); `data/moglia.json` non cambia. Senza rilievo il gioco resta com'era.
-- Il DBGT è precedente al terremoto del 2012: dove la sagoma non coincide più con OSM l'altezza resta `da_verificare`.
+- Stato al 29/12/2026: 3.130 edifici su 3.279 con altezza misurata, 651 divisi in corpi a quote diverse; 21 da verificare, 56 senza dato. Le stime di prima sbagliavano in media di 2 m.
+- Il DBGT è del 2010, precedente al terremoto del 2012, e le sagome OSM di Moglia coincidono con le sue: il confronto non scopre gli edifici demoliti o ricostruiti dopo. Vanno segnalati da chi conosce il paese, o cercati sull'ortofoto 2024.
+- Campanile: nel DBGT è a (58.9, 174.9), 36 m² e 27 m alla gronda. `src/chiesa.js` ne disegna uno di 21 m in un altro angolo: da decidere quale tenere.
 - Gli edifici modellati a mano sono elencati in `tools/rilievo/comune.py` (`A_MANO_*`): se se ne aggiunge uno nel codice, va aggiunto anche lì.
 - Gli edifici si riconoscono dal baricentro. Se OSM corregge una sagoma, `npm run rilievo:stato` segnala la voce rimasta orfana.
-- Quando `altezze.json` entra nel repository va aggiunta ai crediti l'attribuzione "Regione Lombardia - Database Geo-Topografico (CC BY 4.0)".
 - Limite noto: 14 isolati del centro in OSM sono una sola sagoma sopra gli 800 m² con più case dentro. Per dare a ogni casa il suo colore vanno prima divisi in OpenStreetMap.
 - `npm run test:rilievo` prova tutto con dati sintetici.
 

@@ -153,6 +153,6 @@ Il workflow `.github/workflows/pages.yml`, a ogni push su `main`, compila il gio
 
 - **Codice**: MIT, vedi [LICENSE](LICENSE).
 - **Dati cartografici** (`data/`): © OpenStreetMap contributors, disponibili con licenza [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/). `data/moglia.json` è un database derivato e resta sotto ODbL. Chi lo modifica e lo ridistribuisce deve mantenere l'attribuzione e la stessa licenza.
-- Le altezze degli edifici, quando OSM non le riporta, e le facciate generiche sono stime generate dal codice e non descrivono gli edifici reali.
+- **Altezze e corpi di fabbrica** (`data/rilievo/altezze.json`): Regione Lombardia, [Database Geo-Topografico](https://www.geoportale.regione.lombardia.it/), licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), rilievo 2010, elaborati da `tools/rilievo/altezze.py`. Dove il dato manca restano stime generate dal codice, come le facciate generiche.
 - **Meteo**: dati di [Open-Meteo.com](https://open-meteo.com), licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Il servizio è gratuito e senza chiave per uso non commerciale; se non risponde il gioco usa solo il sole reale con cielo sereno.
 - [Three.js](https://threejs.org) è distribuito con licenza MIT.
